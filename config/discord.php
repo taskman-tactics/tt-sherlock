@@ -123,6 +123,35 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Known Discord Objects
+    |--------------------------------------------------------------------------
+    |
+    | A list of known discord servers, channels, roles and users. To be used
+    | in the various bot features.
+    |
+    */
+
+    'known' => [
+        'servers' => [
+            'taskman-tactics' => [
+                'id' => env('TASKMAN_TACTICS_GUILD_ID'),
+                'channels' => [
+
+                ],
+                'roles' => [
+
+                ],
+            ],
+        ],
+        'users' => [
+            'alan' => env('ALAN_USER_ID'),
+            'phapha' => env('PHAPHA_USER_ID'),
+            'keltic' => env('KELTIC_USER_ID'),
+        ]
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Additional Commands
     |--------------------------------------------------------------------------
     |
