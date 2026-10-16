@@ -2,14 +2,17 @@
 
 namespace App\SlashCommands;
 
+use App\Models\Region;
+use App\Models\Territory;
+use Discord\Builders\Components\ChannelSelect;
 use Discord\Builders\Components\FileUpload;
 use Discord\Builders\Components\Label;
-use Discord\Builders\Components\TextInput;
 use Discord\Helpers\Collection;
+use Discord\Parts\Channel\Channel;
 use Discord\Parts\Channel\Message\Component;
+use Discord\Parts\Interactions\Command\Option;
 use Discord\Parts\Interactions\Interaction;
-use Illuminate\Support\Str;
-use Laracord\Commands\SlashCommand;
+use App\Laracord\Commands\SlashCommand;
 
 class SubmitDropCommand extends SlashCommand
 {
@@ -28,32 +31,48 @@ class SubmitDropCommand extends SlashCommand
     protected $description = 'The Submit Drop Command slash command.';
 
     /**
-     * The command options.
-     *
-     * @var array
-     */
-    protected $options = [];
-
-    /**
      * The permissions required to use the command.
      *
      * @var array
      */
     protected $permissions = [];
 
-    /**
-     * Indicates whether the command requires admin permissions.
-     *
-     * @var bool
-     */
-    protected $admin = false;
+    public function options(): array
+    {
+        $regionChoices = Region::all()->map(static fn(Region $region) => [
+            'name' => $region->name,
+            'value' => $region->id
+        ]);
 
-    /**
-     * Indicates whether the command should be displayed in the commands list.
-     *
-     * @var bool
-     */
-    protected $hidden = false;
+        return [
+            // [
+            //     'name' => 'region',
+            //     'description' => 'The name of the region.',
+            //     'type' => Option::INTEGER,
+            //     'required' => true,
+            //     'choices' => $regionChoices->toArray(),
+            // ],
+            [
+                'name' => 'territory',
+                'description' => 'The name of the region.',
+                'type' => Option::STRING,
+                'required' => true,
+            ]
+        ];
+    }
+
+    public function autocomplete(): array
+    {
+        return [
+            'territory' => function ($int, $value, ...$rest) {
+                dump($int);
+                dump($value);
+                dump($rest);
+
+                return ['Batata', 'Banana'];
+            }
+        ];
+    }
 
     /**
      * Handle the slash command.
@@ -62,27 +81,18 @@ class SubmitDropCommand extends SlashCommand
      */
     public function handle($interaction): void
     {
+        $regionId = $this->value('region');
+
+        $territoryOptions = Territory::where('region_id', $regionId)
+            ->get()
+            ->map(fn(Territory $territory) => [
+                'label' => $territory->name,
+                'value' => $territory->name
+            ]);
 
         $this->modal('Submit Drop', $interaction)
-            ->text('Test')
-            ->components([
-                TextInput::new('Teste', TextInput::STYLE_SHORT)
-                    ->setCustomId($key ?? Str::camel('Teste'))
-            ])
-            ->components([
-                [
-                    'type' => 18,
-                    'label' => 'File Upload',
-                    'description' => 'Please upload a screenshot or other image that shows the bug you encountered.',
-                    'component' => [
-                        'type' => 19, // Type 19
-                        'custom_id' => 'user_screenshot',
-                        'min_values' => 1,
-                        'max_values' => 3,
-                        'required' => true
-                    ]
-                ]
-            ])
+            ->stringSelect('Territory', options: $territoryOptions->toArray())
+            ->fileUpload('Screenshot')
             ->submit($this->submitDrop(...))
             ->show();
     }
