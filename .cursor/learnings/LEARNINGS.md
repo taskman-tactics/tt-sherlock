@@ -12,6 +12,12 @@ Finding: <what went wrong or what to remember>
 Why structural: <how this generalizes>
 ```
 
+### 2026-10-17 — PowerShell cannot use bash HEREDOC for git commit -m
+Action: pending
+Source: incident
+Finding: `git commit -m "$(cat <<'EOF' ...)"` fails on PowerShell (`Missing file specification after redirection operator`). On Windows shells, pass the message with PowerShell quoting (e.g. `"title``n``nbody"`) or write the message to a temp file and use `git commit -F`.
+Why structural: The commit protocol assumes a bash HEREDOC; this environment uses PowerShell, so the commit-message step must be shell-aware.
+
 ### 2026-10-17 — Lint/format only before commit, not after every change
 Action: applied
 Source: feedback
