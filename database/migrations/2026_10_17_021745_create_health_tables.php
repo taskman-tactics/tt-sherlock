@@ -6,10 +6,8 @@ use Illuminate\Support\Facades\Schema;
 use Spatie\Health\Models\HealthCheckResultHistoryItem;
 use Spatie\Health\ResultStores\EloquentHealthResultStore;
 
-return new class extends Migration
-{
-    public function up()
-    {
+return new class extends Migration {
+    public function up() {
         $connection = (new HealthCheckResultHistoryItem)->getConnectionName();
         $tableName = EloquentHealthResultStore::getHistoryItemInstance()->getTable();
 

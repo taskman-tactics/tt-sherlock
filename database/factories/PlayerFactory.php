@@ -10,13 +10,11 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 /**
  * @extends Factory<Player>
  */
-class PlayerFactory extends Factory
-{
+class PlayerFactory extends Factory {
     /**
      * @return array<string, mixed>
      */
-    public function definition(): array
-    {
+    public function definition(): array {
         $name = fake()->name();
 
         return [

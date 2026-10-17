@@ -5,13 +5,11 @@ namespace App;
 use Illuminate\Support\Facades\Route;
 use Laracord\Laracord;
 
-class Bot extends Laracord
-{
+class Bot extends Laracord {
     /**
      * The HTTP routes.
      */
-    public function routes(): void
-    {
+    public function routes(): void {
         Route::middleware('web')->group(function () {
             // Route::get('/', fn () => 'Hello world!');
         });

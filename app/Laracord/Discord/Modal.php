@@ -11,15 +11,13 @@ use Exception;
 use Illuminate\Support\Str;
 use Laracord\Discord\Modal as LaracordModal;
 
-class Modal extends LaracordModal
-{
+class Modal extends LaracordModal {
     /**
      * Retrieve the modal components.
      *
      * @throws Exception
      */
-    public function getComponents(): array
-    {
+    public function getComponents(): array {
         $components = collect($this->components)
             ->map($this->wrapComponent(...));
 

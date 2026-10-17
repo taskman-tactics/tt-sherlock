@@ -11,8 +11,7 @@ use Discord\WebSockets\Event as Events;
 use Laracord\Events\Event;
 use Laracord\Laracord;
 
-class AdminMemberRemoveWatch extends Event
-{
+class AdminMemberRemoveWatch extends Event {
     /**
      * The event handler.
      *
@@ -23,8 +22,7 @@ class AdminMemberRemoveWatch extends Event
     /**
      * Create a new event instance.
      */
-    public function __construct(Laracord $bot)
-    {
+    public function __construct(Laracord $bot) {
         parent::__construct($bot);
 
         if (! $this->isEnabled()) {
@@ -38,8 +36,7 @@ class AdminMemberRemoveWatch extends Event
     /**
      * Determine if the event is enabled.
      */
-    public function isEnabled(): bool
-    {
+    public function isEnabled(): bool {
         return parent::isEnabled()
             && DiscordServer::TaskmanTactics->getId() !== null
             && DiscordRole::Admin->getId() !== null;
@@ -48,8 +45,7 @@ class AdminMemberRemoveWatch extends Event
     /**
      * Handle the event.
      */
-    public function handle(Member $member, Discord $discord): void
-    {
+    public function handle(Member $member, Discord $discord): void {
         $guildId = DiscordServer::TaskmanTactics->getId();
 
         if ($guildId === null || $member->guild_id !== $guildId) {

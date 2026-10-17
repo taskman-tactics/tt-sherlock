@@ -7,10 +7,11 @@ use Discord\Helpers\Collection;
 use Discord\Parts\Channel\Message\Component;
 use Discord\Parts\Interactions\Interaction;
 
-class YaplanCommand extends SlashCommand
-{
+class YaplanCommand extends SlashCommand {
     private const int FIELD_SIZE = 8;
+
     private const string MINE = '||<a:ya:1557774035167871146>||';
+
     private const string TILE = '||<:has:1557782211476979824>||';
 
     /**
@@ -32,8 +33,7 @@ class YaplanCommand extends SlashCommand
      *
      * @param  Interaction  $interaction
      */
-    public function handle($interaction): void
-    {
+    public function handle($interaction): void {
         $field = array_fill(
             0,
             self::FIELD_SIZE,
@@ -61,26 +61,22 @@ class YaplanCommand extends SlashCommand
     }
 
     /**
-     * @param  Interaction  $interaction
      * @param  Collection<Component>  $components
-     *
-     * @return void
      */
     private function submitDrop(Interaction $interaction, Collection $components): void {
         dump($components);
         $interaction->respondWithMessage(
             $this->message()
-              ->title('Example')
-              ->content('Hello world!')
-              ->build(),
+                ->title('Example')
+                ->content('Hello world!')
+                ->build(),
         );
     }
 
     /**
      * The command interaction routes.
      */
-    public function interactions(): array
-    {
+    public function interactions(): array {
         return [
             'wave' => fn (Interaction $interaction) => $this->message('👋')->reply($interaction),
         ];

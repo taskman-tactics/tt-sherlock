@@ -2,8 +2,7 @@
 
 namespace App\Enums;
 
-enum PlayerType: string
-{
+enum PlayerType: string {
     case Contestant = 'contestant';
     case Tasker = 'tasker';
 }

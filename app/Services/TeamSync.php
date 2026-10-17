@@ -8,10 +8,8 @@ use App\Models\Team;
 use Discord\Discord;
 use Discord\Parts\Guild\Role\Role;
 
-class TeamSync
-{
-    public static function syncGuild(Discord $discord): void
-    {
+class TeamSync {
+    public static function syncGuild(Discord $discord): void {
         $guildId = DiscordServer::TaskmanTactics->getId();
 
         if ($guildId === null) {
@@ -41,8 +39,7 @@ class TeamSync
         }
     }
 
-    public static function upsertFromRole(Role $role): ?Team
-    {
+    public static function upsertFromRole(Role $role): ?Team {
         if (! self::isTrackedRoleId($role->id)) {
             return null;
         }
@@ -58,8 +55,7 @@ class TeamSync
         return $team;
     }
 
-    public static function isTrackedRoleId(?string $roleId): bool
-    {
+    public static function isTrackedRoleId(?string $roleId): bool {
         if ($roleId === null) {
             return false;
         }
@@ -73,8 +69,7 @@ class TeamSync
         return false;
     }
 
-    protected static function colorHex(Role $role): string
-    {
+    protected static function colorHex(Role $role): string {
         return sprintf('#%06X', $role->color & 0xFFFFFF);
     }
 }

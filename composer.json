@@ -10,7 +10,7 @@
   },
   "require-dev": {
     "fakerphp/faker": "^1.23",
-    "laravel/pint": "^1.15"
+    "laravel/pint": "^1.32"
   },
   "autoload": {
     "psr-4": {
@@ -22,6 +22,9 @@
   "scripts": {
     "post-root-package-install": [
       "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""
+    ],
+    "lint": [
+      "pint --parallel"
     ]
   },
   "config": {

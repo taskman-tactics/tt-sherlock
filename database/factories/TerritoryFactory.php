@@ -10,13 +10,11 @@ use Illuminate\Support\Str;
 /**
  * @extends Factory<Territory>
  */
-class TerritoryFactory extends Factory
-{
+class TerritoryFactory extends Factory {
     /**
      * @return array<string, mixed>
      */
-    public function definition(): array
-    {
+    public function definition(): array {
         $baseHitpoints = fake()->numberBetween(1, 500);
         $maxHitpoints = fake()->numberBetween($baseHitpoints, 1000);
 

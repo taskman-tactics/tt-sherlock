@@ -5,15 +5,13 @@ namespace App\Providers;
 use Illuminate\Database\Eloquent\Model;
 use Laracord\LaracordServiceProvider;
 
-class BotServiceProvider extends LaracordServiceProvider
-{
+class BotServiceProvider extends LaracordServiceProvider {
     /**
      * Bootstrap any application services.
      *
      * @return void
      */
-    public function boot()
-    {
+    public function boot() {
         parent::boot();
 
         Model::unguard();
@@ -24,8 +22,7 @@ class BotServiceProvider extends LaracordServiceProvider
      *
      * @return void
      */
-    public function register()
-    {
+    public function register() {
         parent::register();
     }
 }

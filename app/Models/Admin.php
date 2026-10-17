@@ -8,8 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
-class Admin extends Model
-{
+class Admin extends Model {
     /** @use HasFactory<AdminFactory> */
     use HasFactory;
 
@@ -18,8 +17,7 @@ class Admin extends Model
     /**
      * @return array<string, string>
      */
-    protected function casts(): array
-    {
+    protected function casts(): array {
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
@@ -27,8 +25,7 @@ class Admin extends Model
         ];
     }
 
-    public function initials(): string
-    {
+    public function initials(): string {
         $initials = Str::initials($this->name, true);
 
         return Str::length($initials) > 1
@@ -36,13 +33,11 @@ class Admin extends Model
             : $initials;
     }
 
-    public function getFilamentAvatarUrl(): ?string
-    {
+    public function getFilamentAvatarUrl(): ?string {
         return $this->avatar_url;
     }
 
-    public function canAccessPanel(Panel $panel): bool
-    {
+    public function canAccessPanel(Panel $panel): bool {
         return true;
     }
 }

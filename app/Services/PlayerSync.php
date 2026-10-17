@@ -14,10 +14,8 @@ use Discord\Parts\Channel\Channel;
 use Discord\Parts\Channel\Message\AllowedMentions;
 use Discord\Parts\Guild\Member\Member;
 
-class PlayerSync
-{
-    public static function syncGuild(Discord $discord): void
-    {
+class PlayerSync {
+    public static function syncGuild(Discord $discord): void {
         $guildId = DiscordServer::TaskmanTactics->getId();
 
         if ($guildId === null || ! self::isConfigured()) {
@@ -53,8 +51,7 @@ class PlayerSync
         $orphans->each(fn (Player $player) => $player->delete());
     }
 
-    public static function upsertFromMember(Member $member): ?Player
-    {
+    public static function upsertFromMember(Member $member): ?Player {
         $team = self::teamForMember($member);
 
         if ($team === null) {
@@ -89,15 +86,13 @@ class PlayerSync
         return $player;
     }
 
-    public static function revokeByDiscordId(string $discordId): void
-    {
+    public static function revokeByDiscordId(string $discordId): void {
         Player::query()
             ->where('discord_id', $discordId)
             ->each(fn (Player $player) => $player->delete());
     }
 
-    public static function resolveType(Member $member): ?PlayerType
-    {
+    public static function resolveType(Member $member): ?PlayerType {
         $taskerRoleId = DiscordRole::Tasker->getId();
         $contestantRoleId = DiscordRole::Contestant->getId();
 
@@ -115,8 +110,7 @@ class PlayerSync
         return $hasTasker ? PlayerType::Tasker : PlayerType::Contestant;
     }
 
-    public static function memberHasAnyTeamRole(Member $member): bool
-    {
+    public static function memberHasAnyTeamRole(Member $member): bool {
         foreach (DiscordRole::teams() as $role) {
             $roleId = $role->getId();
 
@@ -128,13 +122,11 @@ class PlayerSync
         return false;
     }
 
-    public static function isConfigured(): bool
-    {
+    public static function isConfigured(): bool {
         return self::teamRolesConfigured() && self::playerTypeRolesConfigured();
     }
 
-    public static function teamRolesConfigured(): bool
-    {
+    public static function teamRolesConfigured(): bool {
         foreach (DiscordRole::teams() as $role) {
             if ($role->getId() === null) {
                 return false;
@@ -144,14 +136,12 @@ class PlayerSync
         return true;
     }
 
-    public static function playerTypeRolesConfigured(): bool
-    {
+    public static function playerTypeRolesConfigured(): bool {
         return DiscordRole::Tasker->getId() !== null
             && DiscordRole::Contestant->getId() !== null;
     }
 
-    protected static function teamForMember(Member $member): ?Team
-    {
+    protected static function teamForMember(Member $member): ?Team {
         foreach (DiscordRole::teams() as $role) {
             $roleId = $role->getId();
 
@@ -175,8 +165,7 @@ class PlayerSync
         return null;
     }
 
-    public static function memberHasRole(Member $member, string $roleId): bool
-    {
+    public static function memberHasRole(Member $member, string $roleId): bool {
         foreach ($member->roles as $id => $role) {
             if ((string) $id === $roleId) {
                 return true;
@@ -186,8 +175,7 @@ class PlayerSync
         return false;
     }
 
-    protected static function warnInvalidPlayerType(Member $member, bool $hadPlayer): void
-    {
+    protected static function warnInvalidPlayerType(Member $member, bool $hadPlayer): void {
         $channelId = DiscordChannel::TechWarnings->getId();
         $techMasterRoleId = DiscordRole::TechMaster->getId();
         $taskerRoleId = DiscordRole::Tasker->getId();
@@ -226,8 +214,7 @@ class PlayerSync
         $channel->sendMessage($message);
     }
 
-    protected static function displayName(Member $member): string
-    {
+    protected static function displayName(Member $member): string {
         $user = $member->user;
 
         return $member->nick
@@ -236,8 +223,7 @@ class PlayerSync
             ?? $member->id;
     }
 
-    protected static function avatarUrl(Member $member): string
-    {
+    protected static function avatarUrl(Member $member): string {
         return $member->avatar
             ?? $member->user?->avatar
             ?? 'https://cdn.discordapp.com/embed/avatars/0.png';

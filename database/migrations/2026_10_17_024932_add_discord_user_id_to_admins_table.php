@@ -5,13 +5,11 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class extends Migration {
     /**
      * Run the migrations.
      */
-    public function up(): void
-    {
+    public function up(): void {
         Schema::table('admins', function (Blueprint $table) {
             $table->string('discord_user_id')->nullable()->unique();
         });
@@ -32,8 +30,7 @@ return new class extends Migration
     /**
      * Reverse the migrations.
      */
-    public function down(): void
-    {
+    public function down(): void {
         Schema::table('admins', function (Blueprint $table) {
             $table->dropUnique(['discord_user_id']);
             $table->dropColumn('discord_user_id');

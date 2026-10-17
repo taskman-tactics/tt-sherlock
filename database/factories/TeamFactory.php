@@ -8,13 +8,11 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 /**
  * @extends Factory<Team>
  */
-class TeamFactory extends Factory
-{
+class TeamFactory extends Factory {
     /**
      * @return array<string, mixed>
      */
-    public function definition(): array
-    {
+    public function definition(): array {
         return [
             'name' => fake()->unique()->colorName().' '.fake()->unique()->word(),
             'color' => fake()->hexColor(),

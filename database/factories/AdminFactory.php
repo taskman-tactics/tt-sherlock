@@ -8,13 +8,11 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 /**
  * @extends Factory<Admin>
  */
-class AdminFactory extends Factory
-{
+class AdminFactory extends Factory {
     /**
      * @return array<string, mixed>
      */
-    public function definition(): array
-    {
+    public function definition(): array {
         $name = fake()->name();
 
         return [

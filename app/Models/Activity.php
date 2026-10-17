@@ -8,24 +8,21 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-class Activity extends Model
-{
+class Activity extends Model {
     /** @use HasFactory<ActivityFactory> */
     use HasFactory;
 
     /**
      * @return BelongsTo<Territory, $this>
      */
-    public function territory(): BelongsTo
-    {
+    public function territory(): BelongsTo {
         return $this->belongsTo(Territory::class);
     }
 
     /**
      * @return HasMany<Task, $this>
      */
-    public function tasks(): HasMany
-    {
+    public function tasks(): HasMany {
         return $this->hasMany(Task::class);
     }
 }

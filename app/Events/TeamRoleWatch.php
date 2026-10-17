@@ -11,8 +11,7 @@ use Discord\WebSockets\Event as Events;
 use Laracord\Events\Event;
 use Laracord\Laracord;
 
-class TeamRoleWatch extends Event
-{
+class TeamRoleWatch extends Event {
     /**
      * The event handler.
      *
@@ -23,8 +22,7 @@ class TeamRoleWatch extends Event
     /**
      * Create a new event instance.
      */
-    public function __construct(Laracord $bot)
-    {
+    public function __construct(Laracord $bot) {
         parent::__construct($bot);
 
         if (! $this->isEnabled()) {
@@ -40,8 +38,7 @@ class TeamRoleWatch extends Event
     /**
      * Determine if the event is enabled.
      */
-    public function isEnabled(): bool
-    {
+    public function isEnabled(): bool {
         if (! parent::isEnabled() || DiscordServer::TaskmanTactics->getId() === null) {
             return false;
         }
@@ -58,8 +55,7 @@ class TeamRoleWatch extends Event
     /**
      * Handle the event.
      */
-    public function handle(Role $role, Discord $discord, ?Role $oldRole = null): void
-    {
+    public function handle(Role $role, Discord $discord, ?Role $oldRole = null): void {
         $guildId = DiscordServer::TaskmanTactics->getId();
 
         if ($guildId === null || $role->guild_id !== $guildId) {

@@ -11,8 +11,7 @@ use Laracord\Events\Event;
 use Laracord\Laracord;
 use Throwable;
 
-class MentionWatch extends Event
-{
+class MentionWatch extends Event {
     /**
      * The event handler.
      *
@@ -30,8 +29,7 @@ class MentionWatch extends Event
     /**
      * Create a new event instance.
      */
-    public function __construct(Laracord $bot)
-    {
+    public function __construct(Laracord $bot) {
         parent::__construct($bot);
 
         if (! $this->isEnabled()) {
@@ -45,8 +43,7 @@ class MentionWatch extends Event
     /**
      * Determine if the event is enabled.
      */
-    public function isEnabled(): bool
-    {
+    public function isEnabled(): bool {
         return parent::isEnabled()
             && DiscordServer::TaskmanTactics->getId() !== null
             && DiscordUser::Alan->getId() !== null;
@@ -55,8 +52,7 @@ class MentionWatch extends Event
     /**
      * Handle the event.
      */
-    public function handle(Message $message, Discord $discord): void
-    {
+    public function handle(Message $message, Discord $discord): void {
         $targetServerId = DiscordServer::TaskmanTactics->getId();
         $watchedUserId = DiscordUser::Alan->getId();
 

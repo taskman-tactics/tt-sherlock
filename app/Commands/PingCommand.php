@@ -3,11 +3,11 @@
 namespace App\Commands;
 
 use Discord\Builders\Components\Button;
+use Discord\Parts\Channel\Message;
 use Discord\Parts\Interactions\Interaction;
 use Laracord\Commands\Command;
 
-class PingCommand extends Command
-{
+class PingCommand extends Command {
     /**
      * The command name.
      *
@@ -25,12 +25,11 @@ class PingCommand extends Command
     /**
      * Handle the command.
      *
-     * @param  \Discord\Parts\Channel\Message  $message
+     * @param  Message  $message
      * @param  array  $args
      * @return void
      */
-    public function handle($message, $args)
-    {
+    public function handle($message, $args) {
         return $this
             ->message('Ping? Pong!')
             ->title('Ping')
@@ -42,8 +41,7 @@ class PingCommand extends Command
     /**
      * The command interaction routes.
      */
-    public function interactions(): array
-    {
+    public function interactions(): array {
         return [
             'resources' => fn (Interaction $interaction) => $this
                 ->message('Check out the resources below to learn more about Laracord.')

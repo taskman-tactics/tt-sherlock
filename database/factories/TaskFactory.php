@@ -10,13 +10,11 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 /**
  * @extends Factory<Task>
  */
-class TaskFactory extends Factory
-{
+class TaskFactory extends Factory {
     /**
      * @return array<string, mixed>
      */
-    public function definition(): array
-    {
+    public function definition(): array {
         return [
             'activity_id' => Activity::factory(),
             'name' => fake()->unique()->company(),

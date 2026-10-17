@@ -9,10 +9,8 @@ use Discord\Discord;
 use Discord\Parts\Guild\Member\Member;
 use Illuminate\Support\Str;
 
-class AdminSync
-{
-    public static function syncGuild(Discord $discord): void
-    {
+class AdminSync {
+    public static function syncGuild(Discord $discord): void {
         $guildId = DiscordServer::TaskmanTactics->getId();
         $adminRoleId = DiscordRole::Admin->getId();
 
@@ -46,8 +44,7 @@ class AdminSync
         $orphans->each(fn (Admin $admin) => $admin->delete());
     }
 
-    public static function upsertFromMember(Member $member): Admin
-    {
+    public static function upsertFromMember(Member $member): Admin {
         $admin = Admin::withTrashed()->firstOrNew([
             'discord_user_id' => $member->id,
         ]);
@@ -71,15 +68,13 @@ class AdminSync
         return $admin;
     }
 
-    public static function revokeByDiscordUserId(string $discordUserId): void
-    {
+    public static function revokeByDiscordUserId(string $discordUserId): void {
         Admin::query()
             ->where('discord_user_id', $discordUserId)
             ->each(fn (Admin $admin) => $admin->delete());
     }
 
-    public static function memberHasRole(Member $member, string $roleId): bool
-    {
+    public static function memberHasRole(Member $member, string $roleId): bool {
         foreach ($member->roles as $id => $role) {
             if ((string) $id === $roleId) {
                 return true;
@@ -89,8 +84,7 @@ class AdminSync
         return false;
     }
 
-    protected static function displayName(Member $member): string
-    {
+    protected static function displayName(Member $member): string {
         $user = $member->user;
 
         return $member->nick
@@ -99,8 +93,7 @@ class AdminSync
             ?? $member->id;
     }
 
-    protected static function avatarUrl(Member $member): string
-    {
+    protected static function avatarUrl(Member $member): string {
         return $member->avatar
             ?? $member->user?->avatar
             ?? 'https://cdn.discordapp.com/embed/avatars/0.png';

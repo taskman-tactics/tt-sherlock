@@ -2,8 +2,7 @@
 
 namespace App\Enums;
 
-enum DropTable: string
-{
+enum DropTable: string {
     case Main = 'main';
     case Pre = 'pre';
     case Tertiary = 'tertiary';

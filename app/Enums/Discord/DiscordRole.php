@@ -2,8 +2,7 @@
 
 namespace App\Enums\Discord;
 
-enum DiscordRole: string
-{
+enum DiscordRole: string {
     case Admin = 'admin';
     case TechMaster = 'tech-master';
 
@@ -20,8 +19,7 @@ enum DiscordRole: string
     /**
      * @return list<self>
      */
-    public static function teams(): array
-    {
+    public static function teams(): array {
         return [
             self::TeamBandos,
             self::TeamSaradomin,
@@ -30,13 +28,11 @@ enum DiscordRole: string
         ];
     }
 
-    public function getId(DiscordServer $server = DiscordServer::TaskmanTactics): ?string
-    {
+    public function getId(DiscordServer $server = DiscordServer::TaskmanTactics): ?string {
         return config("discord.known.servers.{$server->value}.roles.{$this->value}");
     }
 
-    public function getMention(DiscordServer $server = DiscordServer::TaskmanTactics): string
-    {
+    public function getMention(DiscordServer $server = DiscordServer::TaskmanTactics): string {
         return "<@&{$this->getId($server)}>";
     }
 }

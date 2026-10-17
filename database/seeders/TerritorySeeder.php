@@ -3,11 +3,9 @@
 namespace Database\Seeders;
 
 use App\Models\Territory;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
-class TerritorySeeder extends Seeder
-{
+class TerritorySeeder extends Seeder {
     private const array TERRITORIES = [
         'Vampyrium & Darkmeyer',
         'Gravewater',
@@ -32,8 +30,7 @@ class TerritorySeeder extends Seeder
     /**
      * Run the database seeds.
      */
-    public function run(): void
-    {
+    public function run(): void {
         foreach (self::TERRITORIES as $territory) {
             new Territory([
                 'name' => $territory,
