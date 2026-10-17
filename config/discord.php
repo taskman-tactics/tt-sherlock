@@ -1,6 +1,11 @@
 <?php
 
+use App\Enums\Discord\DiscordChannel;
+use App\Enums\Discord\DiscordRole;
+use App\Enums\Discord\DiscordServer;
+use App\Enums\Discord\DiscordUser;
 use Discord\WebSockets\Intents;
+use Laracord\Commands\HelpCommand;
 
 return [
 
@@ -133,21 +138,35 @@ return [
 
     'known' => [
         'servers' => [
-            'taskman-tactics' => [
+            DiscordServer::TaskmanTactics->value => [
                 'id' => env('TASKMAN_TACTICS_GUILD_ID'),
                 'channels' => [
-
+                    DiscordChannel::TechWarnings->value => env('TECH_WARNINGS_CHANNEL_ID'),
                 ],
                 'roles' => [
+                    // admin roles
+                    DiscordRole::Admin->value => env('ADMIN_ROLE_ID'),
+                    DiscordRole::TechMaster->value => env('TECH_MASTER_ROLE_ID'),
 
+                    // team roles
+                    DiscordRole::TeamBandos->value => env('TEAM_BANDOS_ROLE_ID'),
+                    DiscordRole::TeamSaradomin->value => env('TEAM_SARADOMIN_ROLE_ID'),
+                    DiscordRole::TeamZamorak->value => env('TEAM_ZAMORAK_ROLE_ID'),
+                    DiscordRole::TeamArmadyl->value => env('TEAM_ARMADYL_ROLE_ID'),
+
+                    // player roles
+                    DiscordRole::Captain->value => env('CAPTAIN_ROLE_ID'),
+                    DiscordRole::Delegate->value => env('DELEGATE_ROLE_ID'),
+                    DiscordRole::Tasker->value => env('TASKER_ROLE_ID'),
+                    DiscordRole::Contestant->value => env('CONTESTANT_ROLE_ID'),
                 ],
             ],
         ],
         'users' => [
-            'alan' => env('ALAN_USER_ID'),
-            'phapha' => env('PHAPHA_USER_ID'),
-            'keltic' => env('KELTIC_USER_ID'),
-        ]
+            DiscordUser::Alan->value => env('ALAN_USER_ID'),
+            DiscordUser::Phapha->value => env('PHAPHA_USER_ID'),
+            DiscordUser::Keltic->value => env('KELTIC_USER_ID'),
+        ],
     ],
 
     /*
@@ -163,7 +182,7 @@ return [
     */
 
     'commands' => [
-        Laracord\Commands\HelpCommand::class,
+        HelpCommand::class,
     ],
 
     /*

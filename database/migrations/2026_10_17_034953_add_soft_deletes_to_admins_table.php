@@ -11,12 +11,8 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('users', function (Blueprint $table) {
-            $table->id();
-            $table->string('username')->index();
-            $table->string('discord_id')->index()->unique();
-            $table->boolean('is_admin')->default(false);
-            $table->timestamps();
+        Schema::table('admins', function (Blueprint $table) {
+            $table->softDeletes();
         });
     }
 
@@ -25,6 +21,8 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('users');
+        Schema::table('admins', function (Blueprint $table) {
+            $table->dropSoftDeletes();
+        });
     }
 };

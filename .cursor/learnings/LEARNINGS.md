@@ -1,0 +1,37 @@
+# Learnings
+
+Findings from agent work. Status: `pending` until promoted or dismissed.
+
+## Format
+
+```
+### YYYY-MM-DD — short title
+Action: pending
+Source: <feedback / incident>
+Finding: <what went wrong or what to remember>
+Why structural: <how this generalizes>
+```
+
+### 2026-10-17 — Lint/format only before commit, not after every change
+Action: applied
+Source: feedback
+Finding: Running `pint --dirty` (and similar) after each edit wastes time and can touch unrelated dirty files; the standing preference is to lint only when preparing a commit (or when explicitly asked).
+Why structural: Formatter runs are commit-gate hygiene, not a per-edit step. Recorded as always-applied rule `.cursor/rules/lint-before-commit.mdc`.
+
+### 2026-10-17 — Do not git-checkout in-progress conversation files when cleaning Pint
+Action: pending
+Source: incident
+Finding: After `pint --dirty` reformatted many unrelated working-tree files, a broad `git checkout --` to undo that also reverted intentional edits from earlier in the same conversation (MentionWatch → DiscordUtil).
+Why structural: Cleanup of formatter noise must be scoped to files the formatter changed that we did not mean to touch — never reset paths that carry uncommitted task work from the current session.
+
+### 2026-10-17 — Laracord registerEvents runs inside init; do not re-listen for init
+Action: pending
+Source: feedback
+Finding: `SyncAdminsOnReady` bound `$discord->on('init', …)` from `register()`, but Laracord only calls `registerEvents()` from inside its own `init` callback — so the emit has already started and late listeners never fire. Role watchers worked because they listen for later gateway events.
+Why structural: Boot-time Laracord “events” that need to run on ready/init must invoke work directly in `register()` (or hook something that fires after registration), not subscribe to `init` again.
+
+### 2026-10-17 — Ordered boot syncs belong in one OnReady handler
+Action: pending
+Source: feedback
+Finding: Separate `Sync*OnReady` events cannot guarantee order — Laracord discovers them by class scan, not dependency. Teams must exist before players.
+Why structural: When boot-time sync steps have prerequisites, put them in a single ready handler in explicit order rather than relying on multiple auto-loaded events.

@@ -1,0 +1,60 @@
+<?php
+
+namespace App\Events;
+
+use App\Enums\Discord\DiscordServer;
+use App\Services\PlayerSync;
+use Discord\Discord;
+use Discord\Parts\Guild\Member\Member;
+use Discord\WebSockets\Event as Events;
+use Laracord\Events\Event;
+use Laracord\Laracord;
+
+class PlayerMemberRemoveWatch extends Event
+{
+    /**
+     * The event handler.
+     *
+     * @var string
+     */
+    protected $handler = Events::GUILD_MEMBER_REMOVE;
+
+    /**
+     * Create a new event instance.
+     */
+    public function __construct(Laracord $bot)
+    {
+        parent::__construct($bot);
+
+        if (! $this->isEnabled()) {
+            $this->console()->warn(
+                'Player member remove watch is disabled. Configure known server '.DiscordServer::TaskmanTactics->value
+                .' and all team roles.'
+            );
+        }
+    }
+
+    /**
+     * Determine if the event is enabled.
+     */
+    public function isEnabled(): bool
+    {
+        return parent::isEnabled()
+            && DiscordServer::TaskmanTactics->getId() !== null
+            && PlayerSync::teamRolesConfigured();
+    }
+
+    /**
+     * Handle the event.
+     */
+    public function handle(Member $member, Discord $discord): void
+    {
+        $guildId = DiscordServer::TaskmanTactics->getId();
+
+        if ($guildId === null || $member->guild_id !== $guildId) {
+            return;
+        }
+
+        PlayerSync::revokeByDiscordId($member->id);
+    }
+}

@@ -2,6 +2,8 @@
 
 namespace App\Events;
 
+use App\Enums\Discord\DiscordServer;
+use App\Enums\Discord\DiscordUser;
 use Discord\Discord;
 use Discord\Parts\Channel\Message;
 use Discord\WebSockets\Event as Events;
@@ -11,9 +13,6 @@ use Throwable;
 
 class MentionWatch extends Event
 {
-    const string TARGET_SERVER = 'taskman-tactics';
-    const string WATCHED_USER = 'alan';
-
     /**
      * The event handler.
      *
@@ -37,7 +36,8 @@ class MentionWatch extends Event
 
         if (! $this->isEnabled()) {
             $this->console()->warn(
-                'Mention watch is disabled. Configure known server '.self::TARGET_SERVER.' and known user '.self::WATCHED_USER.'.'
+                'Mention watch is disabled. Configure known server '.DiscordServer::TaskmanTactics->value
+                .' and known user '.DiscordUser::Alan->value.'.'
             );
         }
     }
@@ -48,8 +48,8 @@ class MentionWatch extends Event
     public function isEnabled(): bool
     {
         return parent::isEnabled()
-            && $this->getKnownServerId(self::TARGET_SERVER) !== null
-            && $this->getKnownUserId(self::WATCHED_USER) !== null;
+            && DiscordServer::TaskmanTactics->getId() !== null
+            && DiscordUser::Alan->getId() !== null;
     }
 
     /**
@@ -57,8 +57,8 @@ class MentionWatch extends Event
      */
     public function handle(Message $message, Discord $discord): void
     {
-        $targetServerId = $this->getKnownServerId(self::TARGET_SERVER);
-        $watchedUserId = $this->getKnownUserId(self::WATCHED_USER);
+        $targetServerId = DiscordServer::TaskmanTactics->getId();
+        $watchedUserId = DiscordUser::Alan->getId();
 
         if ($targetServerId === null || $watchedUserId === null) {
             return;
@@ -87,8 +87,8 @@ class MentionWatch extends Event
             return;
         }
 
-        $watchedMention = $this->mentionUser(self::WATCHED_USER);
-        $kelticMention = $this->mentionUser('keltic');
+        $watchedMention = DiscordUser::Alan->getMention();
+        $kelticMention = DiscordUser::Keltic->getMention();
         $content = "Hey {$watchedMention}, {$kelticMention} wanted you to know someone is looking for you!";
 
         $this
@@ -100,21 +100,5 @@ class MentionWatch extends Event
 
                 $this->console()->error("Failed to send mention reply: {$reason}");
             });
-    }
-
-    public function getKnownServerId(string $server): ?string
-    {
-        return config("discord.known.servers.{$server}.id");
-    }
-
-    public function getKnownUserId(string $user): ?string
-    {
-        return config("discord.known.users.{$user}");
-    }
-
-    public function mentionUser(string $user): string
-    {
-        $userId = $this->getKnownUserId($user);
-        return "<@{$userId}>";
     }
 }

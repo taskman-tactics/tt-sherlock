@@ -1,0 +1,16 @@
+---
+description: Run linters/formatters only when preparing a commit, not after every edit
+alwaysApply: true
+---
+
+# Lint only before committing
+
+Do **not** run project linters or formatters (e.g. `pint`, `pint --dirty`, ESLint, Prettier) after routine code changes, mid-task, or “just to clean up.”
+
+Run them only when the user asks to **commit** (or explicitly asks to lint/format). Prefer scoping to the files being committed when possible.
+
+```text
+❌ After finishing a feature edit: vendor/bin/pint --dirty
+✅ User asked to commit: lint/format, then stage and commit
+✅ User explicitly asked to lint/format: run it then
+```
