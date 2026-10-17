@@ -2,17 +2,17 @@
 
 namespace App\Services;
 
-use App\Enums\Discord\DiscordRole;
-use App\Enums\Discord\DiscordServer;
+use App\Enums\Discord\KnownRole;
+use App\Enums\Discord\KnownServer;
 use App\Models\Admin;
 use Discord\Discord;
-use Discord\Parts\Guild\Member\Member;
+use Discord\Parts\User\Member;
 use Illuminate\Support\Str;
 
 class AdminSync {
     public static function syncGuild(Discord $discord): void {
-        $guildId = DiscordServer::TaskmanTactics->getId();
-        $adminRoleId = DiscordRole::Admin->getId();
+        $guildId = KnownServer::TaskmanTactics->getId();
+        $adminRoleId = KnownRole::Admin->getId();
 
         if ($guildId === null || $adminRoleId === null) {
             return;

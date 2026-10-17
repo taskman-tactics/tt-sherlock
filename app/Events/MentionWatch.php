@@ -2,59 +2,22 @@
 
 namespace App\Events;
 
-use App\Enums\Discord\DiscordServer;
-use App\Enums\Discord\DiscordUser;
+use App\Enums\Discord\KnownServer;
+use App\Enums\Discord\KnownUser;
 use Discord\Discord;
 use Discord\Parts\Channel\Message;
-use Discord\WebSockets\Event as Events;
+use Discord\WebSockets\Event as WebSocketEvent;
 use Laracord\Events\Event;
-use Laracord\Laracord;
 use Throwable;
 
 class MentionWatch extends Event {
-    /**
-     * The event handler.
-     *
-     * @var string
-     */
-    protected $handler = Events::MESSAGE_CREATE;
+    protected $handler = WebSocketEvent::MESSAGE_CREATE;
 
-    /**
-     * Determine if the event is enabled.
-     *
-     * @var bool
-     */
     protected $enabled = false;
 
-    /**
-     * Create a new event instance.
-     */
-    public function __construct(Laracord $bot) {
-        parent::__construct($bot);
-
-        if (! $this->isEnabled()) {
-            $this->console()->warn(
-                'Mention watch is disabled. Configure known server '.DiscordServer::TaskmanTactics->value
-                .' and known user '.DiscordUser::Alan->value.'.'
-            );
-        }
-    }
-
-    /**
-     * Determine if the event is enabled.
-     */
-    public function isEnabled(): bool {
-        return parent::isEnabled()
-            && DiscordServer::TaskmanTactics->getId() !== null
-            && DiscordUser::Alan->getId() !== null;
-    }
-
-    /**
-     * Handle the event.
-     */
     public function handle(Message $message, Discord $discord): void {
-        $targetServerId = DiscordServer::TaskmanTactics->getId();
-        $watchedUserId = DiscordUser::Alan->getId();
+        $targetServerId = KnownServer::TaskmanTactics->getId();
+        $watchedUserId = KnownUser::Alan->getId();
 
         if ($targetServerId === null || $watchedUserId === null) {
             return;
@@ -83,8 +46,8 @@ class MentionWatch extends Event {
             return;
         }
 
-        $watchedMention = DiscordUser::Alan->getMention();
-        $kelticMention = DiscordUser::Keltic->getMention();
+        $watchedMention = KnownUser::Alan->getMention();
+        $kelticMention = KnownUser::Keltic->getMention();
         $content = "Hey {$watchedMention}, {$kelticMention} wanted you to know someone is looking for you!";
 
         $this

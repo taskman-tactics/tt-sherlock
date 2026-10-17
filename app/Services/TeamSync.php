@@ -2,15 +2,15 @@
 
 namespace App\Services;
 
-use App\Enums\Discord\DiscordRole;
-use App\Enums\Discord\DiscordServer;
+use App\Enums\Discord\KnownRole;
+use App\Enums\Discord\KnownServer;
 use App\Models\Team;
 use Discord\Discord;
-use Discord\Parts\Guild\Role\Role;
+use Discord\Parts\Guild\Role;
 
 class TeamSync {
     public static function syncGuild(Discord $discord): void {
-        $guildId = DiscordServer::TaskmanTactics->getId();
+        $guildId = KnownServer::TaskmanTactics->getId();
 
         if ($guildId === null) {
             return;
@@ -22,7 +22,7 @@ class TeamSync {
             return;
         }
 
-        foreach (DiscordRole::teams() as $role) {
+        foreach (KnownRole::teams() as $role) {
             $roleId = $role->getId();
 
             if ($roleId === null) {
@@ -60,7 +60,7 @@ class TeamSync {
             return false;
         }
 
-        foreach (DiscordRole::teams() as $role) {
+        foreach (KnownRole::teams() as $role) {
             if ($role->getId() === $roleId) {
                 return true;
             }

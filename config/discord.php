@@ -1,9 +1,9 @@
 <?php
 
-use App\Enums\Discord\DiscordChannel;
-use App\Enums\Discord\DiscordRole;
-use App\Enums\Discord\DiscordServer;
-use App\Enums\Discord\DiscordUser;
+use App\Enums\Discord\KnownChannel;
+use App\Enums\Discord\KnownRole;
+use App\Enums\Discord\KnownServer;
+use App\Enums\Discord\KnownUser;
 use Discord\WebSockets\Intents;
 use Laracord\Commands\HelpCommand;
 
@@ -138,34 +138,34 @@ return [
 
     'known' => [
         'servers' => [
-            DiscordServer::TaskmanTactics->value => [
+            KnownServer::TaskmanTactics->value => [
                 'id' => env('TASKMAN_TACTICS_GUILD_ID'),
                 'channels' => [
-                    DiscordChannel::TechWarnings->value => env('TECH_WARNINGS_CHANNEL_ID'),
+                    KnownChannel::TechWarnings->value => env('TECH_WARNINGS_CHANNEL_ID'),
                 ],
                 'roles' => [
                     // admin roles
-                    DiscordRole::Admin->value => env('ADMIN_ROLE_ID'),
-                    DiscordRole::TechMaster->value => env('TECH_MASTER_ROLE_ID'),
+                    KnownRole::Admin->value => env('ADMIN_ROLE_ID'),
+                    KnownRole::TechMaster->value => env('TECH_MASTER_ROLE_ID'),
 
                     // team roles
-                    DiscordRole::TeamBandos->value => env('TEAM_BANDOS_ROLE_ID'),
-                    DiscordRole::TeamSaradomin->value => env('TEAM_SARADOMIN_ROLE_ID'),
-                    DiscordRole::TeamZamorak->value => env('TEAM_ZAMORAK_ROLE_ID'),
-                    DiscordRole::TeamArmadyl->value => env('TEAM_ARMADYL_ROLE_ID'),
+                    KnownRole::TeamBandos->value => env('TEAM_BANDOS_ROLE_ID'),
+                    KnownRole::TeamSaradomin->value => env('TEAM_SARADOMIN_ROLE_ID'),
+                    KnownRole::TeamZamorak->value => env('TEAM_ZAMORAK_ROLE_ID'),
+                    KnownRole::TeamArmadyl->value => env('TEAM_ARMADYL_ROLE_ID'),
 
                     // player roles
-                    DiscordRole::Captain->value => env('CAPTAIN_ROLE_ID'),
-                    DiscordRole::Delegate->value => env('DELEGATE_ROLE_ID'),
-                    DiscordRole::Tasker->value => env('TASKER_ROLE_ID'),
-                    DiscordRole::Contestant->value => env('CONTESTANT_ROLE_ID'),
+                    KnownRole::Captain->value => env('CAPTAIN_ROLE_ID'),
+                    KnownRole::Delegate->value => env('DELEGATE_ROLE_ID'),
+                    KnownRole::Tasker->value => env('TASKER_ROLE_ID'),
+                    KnownRole::Contestant->value => env('CONTESTANT_ROLE_ID'),
                 ],
             ],
         ],
         'users' => [
-            DiscordUser::Alan->value => env('ALAN_USER_ID'),
-            DiscordUser::Phapha->value => env('PHAPHA_USER_ID'),
-            DiscordUser::Keltic->value => env('KELTIC_USER_ID'),
+            KnownUser::Alan->value => env('ALAN_USER_ID'),
+            KnownUser::Phapha->value => env('PHAPHA_USER_ID'),
+            KnownUser::Keltic->value => env('KELTIC_USER_ID'),
         ],
     ],
 

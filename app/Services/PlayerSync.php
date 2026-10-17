@@ -2,9 +2,9 @@
 
 namespace App\Services;
 
-use App\Enums\Discord\DiscordChannel;
-use App\Enums\Discord\DiscordRole;
-use App\Enums\Discord\DiscordServer;
+use App\Enums\Discord\KnownChannel;
+use App\Enums\Discord\KnownRole;
+use App\Enums\Discord\KnownServer;
 use App\Enums\PlayerType;
 use App\Models\Player;
 use App\Models\Team;
@@ -12,11 +12,11 @@ use Discord\Builders\MessageBuilder;
 use Discord\Discord;
 use Discord\Parts\Channel\Channel;
 use Discord\Parts\Channel\Message\AllowedMentions;
-use Discord\Parts\Guild\Member\Member;
+use Discord\Parts\User\Member;
 
 class PlayerSync {
     public static function syncGuild(Discord $discord): void {
-        $guildId = DiscordServer::TaskmanTactics->getId();
+        $guildId = KnownServer::TaskmanTactics->getId();
 
         if ($guildId === null || ! self::isConfigured()) {
             return;
@@ -93,8 +93,8 @@ class PlayerSync {
     }
 
     public static function resolveType(Member $member): ?PlayerType {
-        $taskerRoleId = DiscordRole::Tasker->getId();
-        $contestantRoleId = DiscordRole::Contestant->getId();
+        $taskerRoleId = KnownRole::Tasker->getId();
+        $contestantRoleId = KnownRole::Contestant->getId();
 
         if ($taskerRoleId === null || $contestantRoleId === null) {
             return null;
@@ -111,7 +111,7 @@ class PlayerSync {
     }
 
     public static function memberHasAnyTeamRole(Member $member): bool {
-        foreach (DiscordRole::teams() as $role) {
+        foreach (KnownRole::teams() as $role) {
             $roleId = $role->getId();
 
             if ($roleId !== null && self::memberHasRole($member, $roleId)) {
@@ -127,7 +127,7 @@ class PlayerSync {
     }
 
     public static function teamRolesConfigured(): bool {
-        foreach (DiscordRole::teams() as $role) {
+        foreach (KnownRole::teams() as $role) {
             if ($role->getId() === null) {
                 return false;
             }
@@ -137,12 +137,12 @@ class PlayerSync {
     }
 
     public static function playerTypeRolesConfigured(): bool {
-        return DiscordRole::Tasker->getId() !== null
-            && DiscordRole::Contestant->getId() !== null;
+        return KnownRole::Tasker->getId() !== null
+            && KnownRole::Contestant->getId() !== null;
     }
 
     protected static function teamForMember(Member $member): ?Team {
-        foreach (DiscordRole::teams() as $role) {
+        foreach (KnownRole::teams() as $role) {
             $roleId = $role->getId();
 
             if ($roleId === null || ! self::memberHasRole($member, $roleId)) {
@@ -176,10 +176,10 @@ class PlayerSync {
     }
 
     protected static function warnInvalidPlayerType(Member $member, bool $hadPlayer): void {
-        $channelId = DiscordChannel::TechWarnings->getId();
-        $techMasterRoleId = DiscordRole::TechMaster->getId();
-        $taskerRoleId = DiscordRole::Tasker->getId();
-        $contestantRoleId = DiscordRole::Contestant->getId();
+        $channelId = KnownChannel::TechWarnings->getId();
+        $techMasterRoleId = KnownRole::TechMaster->getId();
+        $taskerRoleId = KnownRole::Tasker->getId();
+        $contestantRoleId = KnownRole::Contestant->getId();
 
         if ($channelId === null || $techMasterRoleId === null || $taskerRoleId === null || $contestantRoleId === null) {
             return;
@@ -196,11 +196,11 @@ class PlayerSync {
         $hasContestant = self::memberHasRole($member, $contestantRoleId);
 
         $problem = match (true) {
-            $hasTasker && $hasContestant => 'both the '.DiscordRole::Tasker->getMention().' and '.DiscordRole::Contestant->getMention().' roles',
-            default => 'neither the '.DiscordRole::Tasker->getMention().' nor '.DiscordRole::Contestant->getMention().' role',
+            $hasTasker && $hasContestant => 'both the '.KnownRole::Tasker->getMention().' and '.KnownRole::Contestant->getMention().' roles',
+            default => 'neither the '.KnownRole::Tasker->getMention().' nor '.KnownRole::Contestant->getMention().' role',
         };
 
-        $content = DiscordRole::TechMaster->getMention()
+        $content = KnownRole::TechMaster->getMention()
             ." <@{$member->id}>"
             ." has a team role but {$problem}. Player sync was skipped"
             .($hadPlayer ? ' and their player record was soft-deleted.' : '.');
