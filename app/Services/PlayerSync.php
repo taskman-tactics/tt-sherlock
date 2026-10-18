@@ -63,7 +63,7 @@ class PlayerSync {
         if ($type === null) {
             $hadPlayer = Player::query()->where('discord_id', $member->id)->exists();
             self::revokeByDiscordId($member->id);
-            self::warnInvalidPlayerType($member, $hadPlayer);
+            self::warnInvalidPlayerType($member, $hadPlayer, $team);
 
             return null;
         }
@@ -175,7 +175,7 @@ class PlayerSync {
         return false;
     }
 
-    protected static function warnInvalidPlayerType(Member $member, bool $hadPlayer): void {
+    protected static function warnInvalidPlayerType(Member $member, bool $hadPlayer, Team $team): void {
         $channelId = KnownChannel::TechWarnings->getId();
         $techMasterRoleId = KnownRole::TechMaster->getId();
         $taskerRoleId = KnownRole::Tasker->getId();
@@ -196,14 +196,15 @@ class PlayerSync {
         $hasContestant = self::memberHasRole($member, $contestantRoleId);
 
         $problem = match (true) {
-            $hasTasker && $hasContestant => 'both the '.KnownRole::Tasker->getMention().' and '.KnownRole::Contestant->getMention().' roles',
-            default => 'neither the '.KnownRole::Tasker->getMention().' nor '.KnownRole::Contestant->getMention().' role',
+            $hasTasker && $hasContestant => '**BOTH** '.KnownRole::Tasker->getMention().' **AND** '.KnownRole::Contestant->getMention(),
+            default => '**NEITHER** '.KnownRole::Tasker->getMention().' **NOR** '.KnownRole::Contestant->getMention(),
         };
 
-        $content = KnownRole::TechMaster->getMention()
-            ." <@{$member->id}>"
-            ." has a team role but {$problem}. Player sync was skipped"
-            .($hadPlayer ? ' and their player record was soft-deleted.' : '.');
+        $techMasterMention = KnownRole::TechMaster->getMention();
+        $content = <<<EOT
+            🚨 {$techMasterMention} 🚨
+            <@{$member->id}> is on team <@&{$team->discord_role_id}> but has {$problem} roles!
+            EOT;
 
         $message = MessageBuilder::new()
             ->setContent($content)

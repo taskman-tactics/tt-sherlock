@@ -2,7 +2,14 @@
 
 namespace App\Enums\Discord;
 
-enum KnownRole: string {
+use Discord\DiscordCommandClient;
+use Discord\Parts\Guild\Role;
+use Illuminate\Support\Arr;
+
+/**
+ * @implements KnownServerEntity<Role>
+ */
+enum KnownRole: string implements KnownServerEntity {
     case Admin = 'admin';
     case TechMaster = 'tech-master';
 
@@ -28,15 +35,38 @@ enum KnownRole: string {
         ];
     }
 
-    public function getConfigKey(KnownServer $server = KnownServer::TaskmanTactics): string {
-        return "discord.known.servers.{$server->value}.roles.{$this->value}";
+    public static function tryFromId(string $id): ?self {
+        return collect(self::cases())
+            ->firstWhere(static fn (self $role) => $role->getId() === $id);
     }
 
-    public function getId(KnownServer $server = KnownServer::TaskmanTactics): ?string {
-        return config($this->getConfigKey($server));
+    public function getConfigKey(): string {
+        return "discord.known.roles.{$this->value}";
     }
 
-    public function getMention(KnownServer $server = KnownServer::TaskmanTactics): string {
-        return "<@&{$this->getId($server)}>";
+    public function getId(): ?string {
+        $config = config($this->getConfigKey());
+
+        return is_string($config) ? $config : Arr::get($config, 'id');
+    }
+
+    public function getServer(): KnownServer {
+        $config = config($this->getConfigKey());
+
+        return is_string($config) ? KnownServer::default() : Arr::get($config, 'server');
+    }
+
+    public function getObjectInServer(?DiscordCommandClient $discord = null): ?Role {
+        $guild = $this->getServer()->getObject($discord);
+
+        return $guild?->roles->get('id', $this->getId());
+    }
+
+    public function existsInServer(?DiscordCommandClient $discord = null): bool {
+        return $this->getObjectInServer($discord) instanceof Role;
+    }
+
+    public function getMention(): string {
+        return "<@&{$this->getId()}>";
     }
 }

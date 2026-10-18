@@ -3,133 +3,120 @@
 namespace App;
 
 use App\Enums\Discord\KnownChannel;
+use App\Enums\Discord\KnownEntity;
 use App\Enums\Discord\KnownRole;
+use App\Enums\Discord\KnownRootEntity;
 use App\Enums\Discord\KnownServer;
+use App\Enums\Discord\KnownServerEntity;
 use App\Enums\Discord\KnownUser;
-use Discord\Parts\Channel\Channel;
-use Discord\Parts\Guild\Guild;
-use Discord\Parts\Guild\Role;
-use Discord\Parts\User\User;
+use Illuminate\Support\Collection;
+use JetBrains\PhpStorm\NoReturn;
 use Laracord\Laracord;
 
 class Bot extends Laracord {
     public function beforeBoot(): void {
-        $missing = $this->missingDiscordConfig();
-
-        if ($missing === []) {
-            return;
-        }
-
-        $this->console()->error('Boot aborted: missing Discord configuration.');
-        $this->console()->table(
-            ['<fg=blue>Type</>', '<fg=blue>Name</>', '<fg=blue>Config Key</>'],
-            $missing,
-        );
-
-        exit(1);
+        $this->checkMissingConfig();
     }
 
     public function afterBoot(): void {
+        $this->checkInvalidDiscordEntities();
+    }
+
+    public function checkMissingConfig(): void {
+        $missing = $this->missingDiscordConfig();
+
+        if (! $missing->isEmpty()) {
+            $this->console()->error('Boot aborted: missing Discord configuration.');
+            $this->console()->table(
+                ['<fg=blue>Type</>', '<fg=blue>Name</>', '<fg=blue>Config Key</>'],
+                $missing,
+            );
+
+            $this->abortBoot();
+        }
+    }
+
+    public function checkInvalidDiscordEntities(): void {
         $errors = $this->invalidDiscordEntities();
 
-        if ($errors === []) {
-            return;
+        if (! $errors->isEmpty()) {
+            $this->console()->error('Boot aborted: Discord configuration does not match live entities.');
+            $this->console()->table(
+                ['<fg=blue>Type</>', '<fg=blue>Name</>', '<fg=blue>ID</>', '<fg=blue>Error</>'],
+                $errors,
+            );
+
+            $this->abortBoot();
         }
-
-        $this->console()->error('Boot aborted: Discord configuration does not match live entities.');
-        $this->console()->table(
-            ['<fg=blue>Type</>', '<fg=blue>Name</>', '<fg=blue>ID</>', '<fg=blue>Error</>'],
-            $errors,
-        );
-
-        $this->discord()->close();
-
-        exit(1);
     }
 
     /**
-     * @return list<list<string>>
+     * @return Collection<int, array{string, string, string}>
      */
-    protected function missingDiscordConfig(): array {
-        $missing = [];
-
-        foreach (KnownServer::cases() as $server) {
-            if (blank($server->getId())) {
-                $missing[] = ['Server', $server->value, $server->getConfigKey()];
-            }
-
-            foreach (KnownChannel::cases() as $channel) {
-                if (blank($channel->getId($server))) {
-                    $missing[] = ['Channel', $channel->value, $channel->getConfigKey($server)];
-                }
-            }
-
-            foreach (KnownRole::cases() as $role) {
-                if (blank($role->getId($server))) {
-                    $missing[] = ['Role', $role->value, $role->getConfigKey($server)];
-                }
-            }
-        }
-
-        foreach (KnownUser::cases() as $user) {
-            if (blank($user->getId())) {
-                $missing[] = ['User', $user->value, $user->getConfigKey()];
-            }
-        }
+    protected function missingDiscordConfig(): Collection {
+        /** @var Collection<int, array{string, string, string}> $missing */
+        $missing = collect([
+            ...KnownUser::cases(),
+            ...KnownServer::cases(),
+            ...KnownRole::cases(),
+            ...KnownChannel::cases(),
+        ])
+            ->filter(static fn (KnownEntity $entity) => $entity->getId() === null)
+            ->map(static fn (KnownEntity $entity) => [
+                class_basename($entity),
+                $entity->value,
+                $entity->getConfigKey(),
+            ]);
 
         return $missing;
     }
 
     /**
-     * @return list<list<string>>
+     * @return Collection<int, array{string, string, string, string}>
      */
-    protected function invalidDiscordEntities(): array {
-        $errors = [];
+    protected function invalidDiscordEntities(): Collection {
         $discord = $this->discord();
 
-        foreach (KnownServer::cases() as $server) {
-            $guildId = $server->getId();
-            $guild = $discord->guilds->get('id', $guildId);
+        /** @var Collection<int, array{string, string, string, string}> $errors */
+        $errors = collect([...KnownUser::cases(), ...KnownServer::cases()])
+            ->filter(static fn (KnownRootEntity $entity) => ! $entity->exists($discord))
+            ->map(static fn (KnownRootEntity $entity) => [
+                class_basename($entity),
+                $entity->value,
+                $entity->getId(),
+                'not found',
+            ]);
 
-            if (! $guild instanceof Guild) {
-                $errors[] = ['Server', $server->value, (string) $guildId, 'guild not found'];
+        $errors = $errors->merge(
+            collect(KnownUser::cases())
+                ->filter(static fn (KnownUser $user) => $user->exists($discord))
+                ->filter(static fn (KnownUser $user) => $user->getServer()->exists($discord))
+                ->filter(static fn (KnownUser $user) => ! $user->existsInServer($discord))
+                ->map(static fn (KnownUser $user) => [
+                    class_basename($user),
+                    $user->value,
+                    $user->getId(),
+                    'not found in '.$user->getServer()->value,
+                ]),
+        );
 
-                continue;
-            }
-
-            foreach (KnownChannel::cases() as $channel) {
-                $channelId = $channel->getId($server);
-                $discordChannel = $guild->channels->get('id', $channelId);
-
-                if (! $discordChannel instanceof Channel) {
-                    $errors[] = ['Channel', $channel->value, (string) $channelId, "not found on {$server->value}"];
-                }
-            }
-
-            foreach (KnownRole::cases() as $role) {
-                $roleId = $role->getId($server);
-                $discordRole = $guild->roles->get('id', $roleId);
-
-                if (! $discordRole instanceof Role) {
-                    $errors[] = ['Role', $role->value, (string) $roleId, "not found on {$server->value}"];
-                }
-            }
-        }
-
-        foreach (KnownUser::cases() as $user) {
-            $userId = $user->getId();
-
-            if ($this->discordUserExists((string) $userId)) {
-                continue;
-            }
-
-            $errors[] = ['User', $user->value, (string) $userId, 'user not found'];
-        }
-
-        return $errors;
+        return $errors->merge(
+            collect([...KnownRole::cases(), ...KnownChannel::cases()])
+                ->filter(static fn (KnownServerEntity $entity) => $entity->getServer()->exists($discord))
+                ->filter(static fn (KnownServerEntity $entity) => ! $entity->existsInServer($discord))
+                ->map(static fn (KnownServerEntity $entity) => [
+                    class_basename($entity),
+                    $entity->value,
+                    $entity->getId(),
+                    'not found in '.$entity->getServer()->value,
+                ]),
+        );
     }
 
-    protected function discordUserExists(string $userId): bool {
-        return $this->discord()->users->get('id', $userId) instanceof User;
+    #[NoReturn]
+    public function abortBoot(): void {
+        $this->httpServer()?->shutdown();
+        $this->discord()?->close();
+        exit(1);
     }
 }
