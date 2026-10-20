@@ -10,9 +10,7 @@ use Illuminate\Support\Str;
 
 class Admin extends Model {
     /** @use HasFactory<AdminFactory> */
-    use HasFactory;
-
-    use SoftDeletes;
+    use HasFactory, SoftDeletes;
 
     /**
      * @return array<string, string>

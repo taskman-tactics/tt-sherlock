@@ -19,7 +19,7 @@ enum KnownRole: string implements KnownServerEntity {
     case TeamArmadyl = 'team-armadyl';
 
     case Captain = 'captain';
-    case Delegate = 'delegate';
+    case Lieutenant = 'lieutenant';
     case Tasker = 'tasker';
     case Contestant = 'contestant';
 

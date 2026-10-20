@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\PlayerRank;
 use App\Enums\PlayerType;
 use Database\Factories\PlayerFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,9 +12,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Player extends Model {
     /** @use HasFactory<PlayerFactory> */
-    use HasFactory;
-
-    use SoftDeletes;
+    use HasFactory, SoftDeletes;
 
     /**
      * @return array<string, string>
@@ -21,6 +20,7 @@ class Player extends Model {
     protected function casts(): array {
         return [
             'type' => PlayerType::class,
+            'rank' => PlayerRank::class,
         ];
     }
 

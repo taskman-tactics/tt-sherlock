@@ -160,7 +160,7 @@ return [
             KnownRole::TeamArmadyl->value => env('TEAM_ARMADYL_ROLE_ID'),
             // player roles
             KnownRole::Captain->value => env('CAPTAIN_ROLE_ID'),
-            KnownRole::Delegate->value => env('DELEGATE_ROLE_ID'),
+            KnownRole::Lieutenant->value => env('LIEUTENANT_ROLE_ID'),
             KnownRole::Tasker->value => env('TASKER_ROLE_ID'),
             KnownRole::Contestant->value => env('CONTESTANT_ROLE_ID'),
         ],

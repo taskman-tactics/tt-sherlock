@@ -41,3 +41,9 @@ Action: pending
 Source: feedback
 Finding: Separate `Sync*OnReady` events cannot guarantee order — Laracord discovers them by class scan, not dependency. Teams must exist before players.
 Why structural: When boot-time sync steps have prerequisites, put them in a single ready handler in explicit order rather than relying on multiple auto-loaded events.
+
+### 2026-10-18 — Prefer periodic Laracord Service for Discord entity sync
+Action: pending
+Source: feedback
+Finding: Syncing teams/players/admins via `init` plus role/member gateway watchers was too much complexity for little benefit. Prefer a single Laracord `Service` (e.g. `EntitySync`) that runs a full guild sync pass on an interval (every minute), including an eager first run on boot.
+Why structural: When near-realtime Discord→DB sync is not required, a periodic full pass is simpler and more reliable than many incremental event handlers.
