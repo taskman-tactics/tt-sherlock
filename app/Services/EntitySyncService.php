@@ -7,6 +7,7 @@ use App\Enums\Discord\KnownRole;
 use App\Enums\Discord\KnownServer;
 use App\Enums\PlayerRank;
 use App\Enums\PlayerType;
+use App\Laracord\Services\Service;
 use App\Models\Admin;
 use App\Models\Player;
 use App\Models\Team;
@@ -17,22 +18,19 @@ use Discord\Parts\Guild\Role;
 use Discord\Parts\User\Member;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
-use Laracord\Services\Service;
+use Laracord\Laracord;
 
-class EntitySync extends Service {
+class EntitySyncService extends Service {
     private const int MAX_MESSAGE_LENGTH = 2000;
 
     protected int $interval = 60;
 
     private Collection $queuedWarnings;
 
-    public function boot(): self {
-        parent::boot();
+    public function __construct(Laracord $bot) {
+        parent::__construct($bot);
+
         $this->queuedWarnings = collect();
-
-        $this->handle();
-
-        return $this;
     }
 
     public function handle(): void {
