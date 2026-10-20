@@ -34,44 +34,59 @@ class EntitySyncService extends Service {
     }
 
     public function handle(): void {
-        $this->syncAdmins();
-        $this->syncTeams();
-        $this->syncPlayers();
+        // Debug
+        $memberCount = KnownServer::TaskmanTactics->getObject()->member_count;
+        $this->console->log("Member count: {$memberCount}");
+
+        [$updatedAdmins, $deletedAdmins] = $this->syncAdmins();
+        [$updatedTeams, $deletedTeams] = $this->syncTeams();
+        [$updatedPlayers, $deletedPlayers] = $this->syncPlayers();
 
         $this->sendQueuedWarnings();
+
+        $this->console->log(
+            "Synced {$updatedAdmins} / {$updatedTeams} / {$updatedPlayers} admins/teams/players;"
+            . " deleted {$deletedAdmins} / {$deletedTeams} / {$deletedPlayers}"
+        );
     }
 
-    private function syncAdmins(): void {
+    /**
+     * @return array{int, int}
+     */
+    private function syncAdmins(): array {
         $server = KnownServer::TaskmanTactics;
 
         $guild = $server->getObject();
         if (! $guild instanceof Guild) {
-            $this->console()->warn("Couldn't get guild object for server {$server->value}");
-            return;
+            $this->console()->error("Couldn't get guild object for server {$server->value}");
+            return [0, 0];
         }
 
         $updatedAdmins = collect();
         foreach ($guild->members as $member) {
             if (! $member instanceof Member) {
                 $this->console()->warn("Couldn't get member object");
-                return;
+                continue;
             }
 
             if ($this->syncAdmin($member)) {
-                $updatedAdmins->push($member);
+                $updatedAdmins->push($member->id);
             }
         }
 
-        Admin::whereNotNull('discord_user_id')
-            ->whereNotIn('discord_user_id', $updatedAdmins->pluck('id'))
+        $updatedCount = $updatedAdmins->count();
+        $deletedCount = Admin::whereNotNull('discord_user_id')
+            ->whereNotIn('discord_user_id', $updatedAdmins)
             ->delete();
 
-        $updatedCount = $updatedAdmins->count();
-        $this->console()->log("Synced {$updatedCount} admins");
+        return [$updatedCount, $deletedCount];
     }
 
-    private function syncTeams(): void {
-        $teamCount = count(KnownRole::teams());
+    /**
+     * @return array{int, int}
+     */
+    private function syncTeams(): array {
+        $updatedCount = 0;
 
         foreach (KnownRole::teams() as $knownRole) {
             $role = $knownRole->getObjectInServer();
@@ -82,37 +97,41 @@ class EntitySyncService extends Service {
             }
 
             $this->syncTeam($role);
+            $updatedCount++;
         }
 
-        $this->console()->log("Synced {$teamCount} teams");
+        return [$updatedCount, 0];
     }
 
-    private function syncPlayers(): void {
+    /**
+     * @return array{int, int}
+     */
+    private function syncPlayers(): array {
         $server = KnownServer::TaskmanTactics;
 
         $guild = $server->getObject();
         if (! $guild instanceof Guild) {
-            $this->console()->warn("Couldn't get guild object for server {$server->value}");
-            return;
+            $this->console()->error("Couldn't get guild object for server {$server->value}");
+            return [0, 0];
         }
 
         $updatedPlayers = collect();
         foreach ($guild->members as $member) {
             if (! $member instanceof Member) {
                 $this->console()->warn("Couldn't get member object");
-                return;
+                continue;
             }
 
             if ($this->syncPlayer($member)) {
-                $updatedPlayers->push($member);
+                $updatedPlayers->push($member->id);
             }
         }
 
-        Player::whereNotIn('discord_id', $updatedPlayers->pluck('id'))
+        $updatedCount = $updatedPlayers->count();
+        $deletedCount = Player::whereNotIn('discord_id', $updatedPlayers)
             ->delete();
 
-        $updatedCount = $updatedPlayers->count();
-        $this->console()->log("Synced {$updatedCount} players");
+        return [$updatedCount, $deletedCount];
     }
 
     public function syncAdmin(Member $member): bool {
@@ -335,7 +354,8 @@ class EntitySyncService extends Service {
         }
 
         $warningPlayerCount = $this->queuedWarnings->count();
-        $this->console()->warn("Found problems while syncing {$warningPlayerCount} players");
+        $warningCount = $this->queuedWarnings->flatten()->count();
+        $this->console->warn("Found {$warningCount} problems in {$warningPlayerCount} players while syncing");
 
         $this->queuedWarnings = collect();
     }
