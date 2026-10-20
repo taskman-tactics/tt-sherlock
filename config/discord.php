@@ -64,6 +64,8 @@ return [
 
     'prefix' => env('DISCORD_COMMAND_PREFIX', '!'),
 
+    'slash_prefix' => env('DISCORD_SLASH_COMMAND_PREFIX', ''),
+
     /*
     |--------------------------------------------------------------------------
     | Additional DiscordPHP Options
