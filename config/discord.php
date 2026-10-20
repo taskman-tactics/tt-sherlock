@@ -81,6 +81,7 @@ return [
 
     'options' => [
         'loadAllMembers' => true,
+        'large_threshold' => 250,
     ],
 
     /*
