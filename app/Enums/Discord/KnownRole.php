@@ -2,7 +2,6 @@
 
 namespace App\Enums\Discord;
 
-use Discord\Discord;
 use Discord\Parts\Guild\Role;
 use Illuminate\Support\Arr;
 
@@ -56,14 +55,14 @@ enum KnownRole: string implements KnownServerEntity {
         return is_string($config) ? KnownServer::default() : Arr::get($config, 'server');
     }
 
-    public function getObjectInServer(?Discord $discord = null): ?Role {
-        $guild = $this->getServer()->getObject($discord);
+    public function getObjectInServer(): ?Role {
+        $guild = $this->getServer()->getObject();
 
         return $guild?->roles->get('id', $this->getId());
     }
 
-    public function existsInServer(?Discord $discord = null): bool {
-        return $this->getObjectInServer($discord) instanceof Role;
+    public function existsInServer(): bool {
+        return $this->getObjectInServer() instanceof Role;
     }
 
     public function getMention(): string {

@@ -2,7 +2,6 @@
 
 namespace App\Enums\Discord;
 
-use Discord\Discord;
 use Discord\Parts\Channel\Channel;
 use Illuminate\Support\Arr;
 
@@ -33,17 +32,17 @@ enum KnownChannel: string implements KnownServerEntity {
         return is_string($config) ? KnownServer::default() : Arr::get($config, 'server');
     }
 
-    public function getObjectInServer(?Discord $discord = null): ?Channel {
-        $guild = $this->getServer()->getObject($discord);
+    public function getObjectInServer(): ?Channel {
+        $guild = $this->getServer()->getObject();
 
         return $guild?->channels->get('id', $this->getId());
     }
 
-    public function existsInServer(?Discord $discord = null): bool {
-        return $this->getObjectInServer($discord) instanceof Channel;
+    public function existsInServer(): bool {
+        return $this->getObjectInServer() instanceof Channel;
     }
 
-    public function getMention(?KnownServer $server = null): string {
+    public function getMention(): string {
         return "<#{$this->getId()}>";
     }
 }

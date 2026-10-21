@@ -2,7 +2,6 @@
 
 namespace App\Enums\Discord;
 
-use Discord\Discord;
 use Discord\Parts\Part;
 
 /**
@@ -14,9 +13,9 @@ interface KnownServerEntity extends KnownEntity {
     /**
      * @return ?T
      */
-    public function getObjectInServer(?Discord $discord = null): ?Part;
+    public function getObjectInServer(): ?Part;
 
-    public function existsInServer(?Discord $discord = null): bool;
+    public function existsInServer(): bool;
 
     public function getMention(): string;
 }

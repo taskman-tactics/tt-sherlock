@@ -2,7 +2,6 @@
 
 namespace App\Enums\Discord;
 
-use Discord\Discord;
 use Discord\Parts\User\Member;
 use Discord\Parts\User\User;
 use Illuminate\Support\Arr;
@@ -37,24 +36,24 @@ enum KnownUser: string implements KnownRootEntity, KnownServerEntity {
         return is_string($config) ? KnownServer::default() : Arr::get($config, 'server');
     }
 
-    public function getObject(?Discord $discord = null): ?User {
-        $discord ??= app('bot')->discord();
+    public function getObject(): ?User {
+        $discord = app('bot')->discord();
 
         return $discord->users->get('id', $this->getId());
     }
 
-    public function exists(?Discord $discord = null): bool {
-        return $this->getObject($discord) instanceof User;
+    public function exists(): bool {
+        return $this->getObject() instanceof User;
     }
 
-    public function getObjectInServer(?Discord $discord = null): ?Member {
-        $guild = $this->getServer()->getObject($discord);
+    public function getObjectInServer(): ?Member {
+        $guild = $this->getServer()->getObject();
 
         return $guild?->members->get('id', $this->getId());
     }
 
-    public function existsInServer(?Discord $discord = null): bool {
-        return $this->getObjectInServer($discord) instanceof Member;
+    public function existsInServer(): bool {
+        return $this->getObjectInServer() instanceof Member;
     }
 
     public function getMention(): string {

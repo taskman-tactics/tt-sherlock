@@ -2,7 +2,6 @@
 
 namespace App\Enums\Discord;
 
-use Discord\Discord;
 use Discord\Parts\Guild\Guild;
 
 /**
@@ -28,13 +27,13 @@ enum KnownServer: string implements KnownRootEntity {
         return config($this->getConfigKey());
     }
 
-    public function getObject(?Discord $discord = null): ?Guild {
-        $discord ??= app('bot')->discord();
+    public function getObject(): ?Guild {
+        $discord = app('bot')->discord();
 
         return $discord->guilds->get('id', $this->getId());
     }
 
-    public function exists(?Discord $discord = null): bool {
-        return $this->getObject($discord) instanceof Guild;
+    public function exists(): bool {
+        return $this->getObject() instanceof Guild;
     }
 }
