@@ -8,16 +8,9 @@
 		"discord"
 	],
 	"license": "MIT",
-	"repositories": [
-		{
-			"type": "vcs",
-			"url": "https://github.com/rmobis/laracord-framework.git",
-			"no-api": true
-		}
-	],
 	"require": {
 		"php": "^8.4",
-		"laracord/framework": "dev-fix/php-85-pdo-mysql-attr-ssl-ca"
+		"laracord/framework": "dev-next"
 	},
 	"require-dev": {
 		"fakerphp/faker": "^1.23",

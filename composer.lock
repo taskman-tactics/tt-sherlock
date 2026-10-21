@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "0294b75091a16025b7d5eebd013063b2",
+    "content-hash": "4e5d4f32756353953b5998c20d26a1f3",
     "packages": [
         {
             "name": "brick/math",
@@ -3383,16 +3383,16 @@
         },
         {
             "name": "laracord/framework",
-            "version": "dev-fix/php-85-pdo-mysql-attr-ssl-ca",
+            "version": "dev-next",
             "source": {
                 "type": "git",
-                "url": "https://github.com/rmobis/laracord-framework.git",
-                "reference": "a7f198e8648b2d3ed1ef529c99d9dea1e1a29531"
+                "url": "https://github.com/laracord/framework.git",
+                "reference": "6a681bea2637452f5a91eff44e2520382a7aee28"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/rmobis/laracord-framework/zipball/a7f198e8648b2d3ed1ef529c99d9dea1e1a29531",
-                "reference": "a7f198e8648b2d3ed1ef529c99d9dea1e1a29531",
+                "url": "https://api.github.com/repos/laracord/framework/zipball/6a681bea2637452f5a91eff44e2520382a7aee28",
+                "reference": "6a681bea2637452f5a91eff44e2520382a7aee28",
                 "shasum": ""
             },
             "require": {
@@ -3428,13 +3428,14 @@
             },
             "type": "package",
             "autoload": {
-                "psr-4": {
-                    "Laracord\\": "src/"
-                },
                 "files": [
                     "src/helpers.php"
-                ]
+                ],
+                "psr-4": {
+                    "Laracord\\": "src/"
+                }
             },
+            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "MIT"
             ],
@@ -3452,7 +3453,17 @@
                 "framework",
                 "laravel"
             ],
-            "time": "2026-10-21T02:06:28+00:00"
+            "support": {
+                "issues": "https://github.com/laracord/framework/issues",
+                "source": "https://github.com/laracord/framework/tree/next"
+            },
+            "funding": [
+                {
+                    "url": "https://github.com/Log1x",
+                    "type": "github"
+                }
+            ],
+            "time": "2026-10-21T02:51:40+00:00"
         },
         {
             "name": "laravel-zero/foundation",
