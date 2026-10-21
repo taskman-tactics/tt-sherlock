@@ -16,6 +16,6 @@ class RawWatch extends Event {
     }
 
     public function handle(stdClass $raw, Discord $discord): void {
-        $this->logger()->info(json_encode($raw));
+        $this->logger()->debug(json_encode($raw));
     }
 }
