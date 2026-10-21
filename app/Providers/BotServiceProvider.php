@@ -9,13 +9,11 @@ use Laracord\Commands\HelpCommand;
 use Laracord\Laracord;
 use Laracord\LaracordServiceProvider;
 
-class BotServiceProvider extends LaracordServiceProvider
-{
+class BotServiceProvider extends LaracordServiceProvider {
     /**
      * Configure the bot instance.
      */
-    public function bot(Laracord $bot): Laracord
-    {
+    public function bot(Laracord $bot): Laracord {
         return $bot
             ->plugins([
                 //
@@ -34,8 +32,7 @@ class BotServiceProvider extends LaracordServiceProvider
     /**
      * Bootstrap any application services.
      */
-    public function boot(): void
-    {
+    public function boot(): void {
         parent::boot();
 
         Model::unguard();
