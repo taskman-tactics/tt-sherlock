@@ -31,7 +31,7 @@ class EntitySyncTask extends Task {
     }
 
     public function handle(): void {
-        $memberCount = KnownServer::TaskmanTactics->getObject()->member_count;
+        $memberCount = KnownServer::default()->getObject()->member_count;
         $this->logger()->info("Member count: {$memberCount}");
 
         [$updatedAdmins, $deletedAdmins] = $this->syncAdmins();
@@ -50,7 +50,7 @@ class EntitySyncTask extends Task {
      * @return array{int, int}
      */
     private function syncAdmins(): array {
-        $server = KnownServer::TaskmanTactics;
+        $server = KnownServer::default();
 
         $guild = $server->getObject();
         if (! $guild instanceof Guild) {
@@ -105,7 +105,7 @@ class EntitySyncTask extends Task {
      * @return array{int, int}
      */
     private function syncPlayers(): array {
-        $server = KnownServer::TaskmanTactics;
+        $server = KnownServer::default();
 
         $guild = $server->getObject();
         if (! $guild instanceof Guild) {

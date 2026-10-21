@@ -17,7 +17,7 @@ enum KnownChannel: string implements KnownServerEntity {
     }
 
     public function getConfigKey(): string {
-        return "discord.known.channels.{$this->value}";
+        return "taskman-tactics.channels.{$this->value}";
     }
 
     public function getId(): ?string {

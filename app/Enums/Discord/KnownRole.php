@@ -40,7 +40,7 @@ enum KnownRole: string implements KnownServerEntity {
     }
 
     public function getConfigKey(): string {
-        return "discord.known.roles.{$this->value}";
+        return "taskman-tactics.roles.{$this->value}";
     }
 
     public function getId(): ?string {

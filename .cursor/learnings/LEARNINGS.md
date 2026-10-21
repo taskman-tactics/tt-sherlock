@@ -59,3 +59,15 @@ Action: pending
 Source: incident
 Finding: `Copy-Item -Recurse Models dest\app\Models` created `app/Models/Models/...` because the destination directory already existed. Contents must be copied into the target (`...\Models\*`) or the destination cleared first.
 Why structural: PowerShell’s Copy-Item nests source directories when the destination path already exists — easy to miss when bulk-porting app trees.
+
+### 2026-10-20 — Early-bootstrap "Target class [log]" often masks a PHP deprecation
+Action: pending
+Source: incident
+Finding: On PHP 8.5, `package:discover` failed with `Target class [log] does not exist`, but the real trigger was a deprecation for `PDO::MYSQL_ATTR_SSL_CA` while Laracord merged `config/database.php` during provider registration. `HandleExceptions::shouldIgnoreDeprecationErrors()` touches `$app['log']` before Log is bound, so the deprecation surfaces as a container error.
+Why structural: When a new PHP version fails bootstrap with a missing `log` binding, unwrap the previous exception / look for E_DEPRECATED in config load — do not chase LogServiceProvider first.
+
+### 2026-10-20 — Mirror upstream fixes exactly, not a “better” variant
+Action: applied
+Source: feedback
+Finding: For the PHP 8.5 `PDO::MYSQL_ATTR_SSL_CA` fix, a `defined('Pdo\Mysql::ATTR_SSL_CA')` check was proposed, but the user required matching Laravel / Laravel Zero’s `PHP_VERSION_ID >= 80500` form exactly.
+Why structural: When porting a known upstream patch into a related project/PR, copy their conditional/API choice unless there is an explicit reason to diverge. Recorded as user rule “Mirror upstream fixes exactly”.

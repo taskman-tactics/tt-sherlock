@@ -16,7 +16,7 @@ class MentionWatch extends Event {
     protected $enabled = false;
 
     public function handle(Message $message, Discord $discord): void {
-        $targetServerId = KnownServer::TaskmanTactics->getId();
+        $targetServerId = KnownServer::default()->getId();
         $watchedUserId = KnownUser::Alan->getId();
 
         if ($targetServerId === null || $watchedUserId === null) {

@@ -1,9 +1,5 @@
 <?php
 
-use App\Enums\Discord\KnownChannel;
-use App\Enums\Discord\KnownRole;
-use App\Enums\Discord\KnownServer;
-use App\Enums\Discord\KnownUser;
 use Discord\WebSockets\Intents;
 
 return [
@@ -128,46 +124,6 @@ return [
 
     'admins' => [
         //
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Known Discord Objects
-    |--------------------------------------------------------------------------
-    |
-    | A list of known discord servers, channels, roles and users. To be used
-    | in the various bot features.
-    |
-    */
-
-    'known' => [
-        'default_server' => KnownServer::TaskmanTactics,
-        'servers' => [
-            KnownServer::TaskmanTactics->value => env('TASKMAN_TACTICS_GUILD_ID'),
-        ],
-        'users' => [
-            KnownUser::Alan->value => env('ALAN_USER_ID'),
-            KnownUser::Phapha->value => env('PHAPHA_USER_ID'),
-            KnownUser::Keltic->value => env('KELTIC_USER_ID'),
-        ],
-        'channels' => [
-            KnownChannel::TechWarnings->value => env('TECH_WARNINGS_CHANNEL_ID'),
-        ],
-        'roles' => [
-            // admin roles
-            KnownRole::Admin->value => env('ADMIN_ROLE_ID'),
-            KnownRole::TechMaster->value => env('TECH_MASTER_ROLE_ID'),
-            // team roles
-            KnownRole::TeamBandos->value => env('TEAM_BANDOS_ROLE_ID'),
-            KnownRole::TeamSaradomin->value => env('TEAM_SARADOMIN_ROLE_ID'),
-            KnownRole::TeamZamorak->value => env('TEAM_ZAMORAK_ROLE_ID'),
-            KnownRole::TeamArmadyl->value => env('TEAM_ARMADYL_ROLE_ID'),
-            // player roles
-            KnownRole::Captain->value => env('CAPTAIN_ROLE_ID'),
-            KnownRole::Lieutenant->value => env('LIEUTENANT_ROLE_ID'),
-            KnownRole::Tasker->value => env('TASKER_ROLE_ID'),
-            KnownRole::Contestant->value => env('CONTESTANT_ROLE_ID'),
-        ],
     ],
 
 ];

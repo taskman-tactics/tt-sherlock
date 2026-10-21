@@ -16,11 +16,11 @@ enum KnownServer: string implements KnownRootEntity {
     }
 
     public static function default(): self {
-        return config('discord.known.default_server');
+        return config('taskman-tactics.default_server');
     }
 
     public function getConfigKey(): string {
-        return "discord.known.servers.{$this->value}";
+        return "taskman-tactics.servers.{$this->value}";
     }
 
     public function getId(): ?string {

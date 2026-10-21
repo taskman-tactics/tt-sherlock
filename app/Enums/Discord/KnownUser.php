@@ -21,7 +21,7 @@ enum KnownUser: string implements KnownRootEntity, KnownServerEntity {
     }
 
     public function getConfigKey(): string {
-        return "discord.known.users.{$this->value}";
+        return "taskman-tactics.users.{$this->value}";
     }
 
     public function getId(): ?string {
