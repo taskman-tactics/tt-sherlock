@@ -2,5 +2,6 @@
 /builds
 /storage
 /.laracord
+/.idea
 *.sqlite
 .env
