@@ -1,0 +1,61 @@
+# Learnings
+
+Findings from agent work. Status: `pending` until promoted or dismissed.
+
+## Format
+
+```
+### YYYY-MM-DD — short title
+Action: pending
+Source: <feedback / incident>
+Finding: <what went wrong or what to remember>
+Why structural: <how this generalizes>
+```
+
+### 2026-10-17 — PowerShell cannot use bash HEREDOC for git commit -m
+Action: pending
+Source: incident
+Finding: `git commit -m "$(cat <<'EOF' ...)"` fails on PowerShell (`Missing file specification after redirection operator`). On Windows shells, pass the message with PowerShell quoting (e.g. `"title``n``nbody"`) or write the message to a temp file and use `git commit -F`.
+Why structural: The commit protocol assumes a bash HEREDOC; this environment uses PowerShell, so the commit-message step must be shell-aware.
+
+### 2026-10-17 — Lint/format only before commit, not after every change
+Action: applied
+Source: feedback
+Finding: Running `pint --dirty` (and similar) after each edit wastes time and can touch unrelated dirty files; the standing preference is to lint only when preparing a commit (or when explicitly asked).
+Why structural: Formatter runs are commit-gate hygiene, not a per-edit step. Recorded as always-applied rule `.cursor/rules/lint-before-commit.mdc`.
+
+### 2026-10-17 — Do not git-checkout in-progress conversation files when cleaning Pint
+Action: pending
+Source: incident
+Finding: After `pint --dirty` reformatted many unrelated working-tree files, a broad `git checkout --` to undo that also reverted intentional edits from earlier in the same conversation (MentionWatch → DiscordUtil).
+Why structural: Cleanup of formatter noise must be scoped to files the formatter changed that we did not mean to touch — never reset paths that carry uncommitted task work from the current session.
+
+### 2026-10-17 — Laracord registerEvents runs inside init; do not re-listen for init
+Action: pending
+Source: feedback
+Finding: `SyncAdminsOnReady` bound `$discord->on('init', …)` from `register()`, but Laracord only calls `registerEvents()` from inside its own `init` callback — so the emit has already started and late listeners never fire. Role watchers worked because they listen for later gateway events.
+Why structural: Boot-time Laracord “events” that need to run on ready/init must invoke work directly in `register()` (or hook something that fires after registration), not subscribe to `init` again.
+
+### 2026-10-17 — Ordered boot syncs belong in one OnReady handler
+Action: pending
+Source: feedback
+Finding: Separate `Sync*OnReady` events cannot guarantee order — Laracord discovers them by class scan, not dependency. Teams must exist before players.
+Why structural: When boot-time sync steps have prerequisites, put them in a single ready handler in explicit order rather than relying on multiple auto-loaded events.
+
+### 2026-10-18 — Prefer periodic Laracord Service for Discord entity sync
+Action: pending
+Source: feedback
+Finding: Syncing teams/players/admins via `init` plus role/member gateway watchers was too much complexity for little benefit. Prefer a single Laracord `Service` (e.g. `EntitySync`) that runs a full guild sync pass on an interval (every minute), including an eager first run on boot.
+Why structural: When near-realtime Discord→DB sync is not required, a periodic full pass is simpler and more reliable than many incremental event handlers.
+
+### 2026-10-20 — JetBrains MCP renames to PhpStorm after worktree root switch
+Action: pending
+Source: incident
+Finding: After `move_agent_to_root` into a new worktree, the JetBrains MCP namespace changed from `project-0-tt-sherlock-jetbrains` to `project-0-tt-sherlock-v3-phpstorm`. With both projects open, every tool call also requires an explicit `projectPath`.
+Why structural: Worktree / multi-root switches invalidate hard-coded JetBrains MCP namespace names; rediscover the catalog and pass `projectPath` when more than one IDE project is open.
+
+### 2026-10-20 — Copy-Item of a folder into an existing same-named folder nests it
+Action: pending
+Source: incident
+Finding: `Copy-Item -Recurse Models dest\app\Models` created `app/Models/Models/...` because the destination directory already existed. Contents must be copied into the target (`...\Models\*`) or the destination cleared first.
+Why structural: PowerShell’s Copy-Item nests source directories when the destination path already exists — easy to miss when bulk-porting app trees.
