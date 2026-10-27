@@ -71,3 +71,15 @@ Action: applied
 Source: feedback
 Finding: For the PHP 8.5 `PDO::MYSQL_ATTR_SSL_CA` fix, a `defined('Pdo\Mysql::ATTR_SSL_CA')` check was proposed, but the user required matching Laravel / Laravel Zero’s `PHP_VERSION_ID >= 80500` form exactly.
 Why structural: When porting a known upstream patch into a related project/PR, copy their conditional/API choice unless there is an explicit reason to diverge. Recorded as user rule “Mirror upstream fixes exactly”.
+
+### 2026-10-27 — Do not invent alternate UX when a requested channel is unavailable
+Action: pending
+Source: feedback
+Finding: For territory channel message deletion, an “ephemeral reply” was requested; Discord only supports ephemerals on interactions, so a DM via `sendTo` was substituted. The user then asked to remove the DM entirely.
+Why structural: When the exact delivery channel (ephemeral, reply, etc.) is impossible, do not silently substitute another user-facing channel (e.g. DM). Omit that part, use the closest in-context option only if clearly equivalent, or ask — don’t invent a new surface.
+
+### 2026-10-27 — Cache DB lookups on hot Discord gateway handlers
+Action: pending
+Source: feedback
+Finding: `TerritoryChannelGuard` queried `territories` on every `MESSAGE_CREATE`; the preferred approach is caching the channel ID list (e.g. 5m TTL) and membership-checking that list.
+Why structural: High-frequency Discord events (`MESSAGE_CREATE`, etc.) should not hit the DB per event for slowly changing membership sets — prefer a short-TTL cached snapshot.
