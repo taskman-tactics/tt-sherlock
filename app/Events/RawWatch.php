@@ -9,6 +9,8 @@ use stdClass;
 class RawWatch extends Event {
     protected $handler = 'raw';
 
+    protected $enabled = false;
+
     public function register(): self {
         $this->discord()->on($this->getHandler(), [$this, 'handle']);
 
