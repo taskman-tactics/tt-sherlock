@@ -7,6 +7,7 @@ use Discord\Builders\Components\ComponentObject;
 use Discord\Builders\Components\FileUpload;
 use Discord\Builders\Components\Label;
 use Discord\Builders\Components\StringSelect;
+use Discord\Builders\Components\TextInput;
 use Exception;
 use Illuminate\Support\Str;
 use Laracord\Discord\Modal as LaracordModal;
@@ -26,6 +27,57 @@ class Modal extends LaracordModal {
         }
 
         return $components->all();
+    }
+
+    /**
+     * Add a short text input wrapped in a Label (required for modern Discord modals).
+     */
+    public function text(
+        string $label,
+        ?string $key = null,
+        ?int $minLength = null,
+        ?int $maxLength = null,
+        ?string $placeholder = null,
+        ?string $value = null,
+        bool $required = false,
+    ): self {
+        return $this->addLabeledTextInput(
+            $label,
+            TextInput::STYLE_SHORT,
+            $key,
+            $minLength,
+            $maxLength,
+            $placeholder,
+            $value,
+            $required,
+        );
+    }
+
+    /**
+     * Add a paragraph text input wrapped in a Label (required for modern Discord modals).
+     *
+     * Parent Laracord wraps TextInput in an ActionRow, which Discord has deprecated in
+     * modals — values are dropped when other fields already use Labels.
+     */
+    public function paragraph(
+        string $label,
+        ?string $key = null,
+        ?int $minLength = null,
+        ?int $maxLength = null,
+        ?string $placeholder = null,
+        ?string $value = null,
+        bool $required = false,
+    ): self {
+        return $this->addLabeledTextInput(
+            $label,
+            TextInput::STYLE_PARAGRAPH,
+            $key,
+            $minLength,
+            $maxLength,
+            $placeholder,
+            $value,
+            $required,
+        );
     }
 
     /**
@@ -72,6 +124,28 @@ class Modal extends LaracordModal {
                 ->setOptions($options)
                 ->setRequired($required),
         )->setDescription($description);
+
+        return $this;
+    }
+
+    private function addLabeledTextInput(
+        string $label,
+        int $style,
+        ?string $key,
+        ?int $minLength,
+        ?int $maxLength,
+        ?string $placeholder,
+        ?string $value,
+        bool $required,
+    ): self {
+        $input = TextInput::new(null, $style, $key ?? Str::camel($label))
+            ->setMinLength($minLength)
+            ->setMaxLength($maxLength)
+            ->setPlaceholder($placeholder)
+            ->setValue($value)
+            ->setRequired($required);
+
+        $this->components[] = Label::new($label, $input);
 
         return $this;
     }

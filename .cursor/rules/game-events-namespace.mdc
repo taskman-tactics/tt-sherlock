@@ -1,0 +1,10 @@
+---
+description: Keep Game Events under App\Game\Events; App\Events is Laracord listeners only
+alwaysApply: true
+---
+
+# Game Events vs Laracord Events
+
+- `App\Events` is **only** for Laracord Discord event listeners (subclasses of `Laracord\Events\Event`).
+- Domain **Game Events** (`SubmissionApproved`, `TerritoryCaptured`, etc.) live under `App\Game\Events`.
+- Do not place Game Events in `App\Events` even if Laracord discovery would ignore them.

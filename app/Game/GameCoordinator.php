@@ -1,0 +1,188 @@
+<?php
+
+namespace App\Game;
+
+use App\Enums\SubmissionStatus;
+use App\Enums\TaskStrategy;
+use App\Game\Combat\AttackSimulation;
+use App\Game\Combat\AttackSimulator;
+use App\Game\Events\AttackFailed;
+use App\Game\Events\SubmissionApproved;
+use App\Game\Events\SubmissionRejected;
+use App\Game\Events\TerritoryCaptured;
+use App\Game\Exceptions\InvalidSubmissionStatus;
+use App\Game\Exceptions\TerritoryAlreadyHeld;
+use App\Models\Admin;
+use App\Models\Submission;
+use App\Models\Team;
+use App\Models\Territory;
+use Illuminate\Support\Facades\DB;
+
+class GameCoordinator {
+    public function __construct(
+        private readonly AttackSimulator $attackSimulator,
+    ) {}
+
+    public function approveSubmission(Submission $submission, Admin $admin): ApproveSubmissionResult {
+        $submission->loadMissing([
+            'task.activity.territory',
+            'modifiers',
+            'submittedBy.team',
+        ]);
+
+        $this->ensurePending($submission);
+
+        $territory = $this->territoryFor($submission);
+        $team = $submission->submittedBy->team;
+
+        $this->ensureNotHeldByTeam($submission, $territory, $team);
+
+        $attack = $this->attackSimulator->simulate($submission->task, $submission->modifiers);
+
+        return DB::transaction(function () use ($submission, $admin, $attack, $team): ApproveSubmissionResult {
+            /** @var Submission $lockedSubmission */
+            $lockedSubmission = Submission::query()
+                ->with(['task.activity.territory', 'modifiers', 'submittedBy.team', 'approvedBy'])
+                ->lockForUpdate()
+                ->findOrFail($submission->id);
+
+            $this->ensurePending($lockedSubmission);
+
+            /** @var Territory $lockedTerritory */
+            $lockedTerritory = Territory::query()
+                ->lockForUpdate()
+                ->findOrFail($this->territoryFor($lockedSubmission)->id);
+
+            $this->ensureNotHeldByTeam($lockedSubmission, $lockedTerritory, $team);
+
+            $defenceBefore = (int) $lockedTerritory->current_hitpoints;
+            $captured = $this->shouldCapture($attack, $defenceBefore, $lockedSubmission->task->strategy);
+
+            if ($captured) {
+                $lockedTerritory->captured_by_team_id = $team->id;
+                $lockedTerritory->captured_at = now();
+                $lockedTerritory->current_hitpoints = (int) $lockedTerritory->base_hitpoints;
+                $lockedTerritory->save();
+
+                $defenceReducedBy = null;
+                $defenceAfter = (int) $lockedTerritory->current_hitpoints;
+            } else {
+                $chip = $this->failChip($attack, $lockedSubmission->task->strategy);
+                $lockedTerritory->current_hitpoints = $defenceBefore - $chip;
+                $lockedTerritory->save();
+
+                $defenceReducedBy = $chip;
+                $defenceAfter = (int) $lockedTerritory->current_hitpoints;
+            }
+
+            $lockedSubmission->status = SubmissionStatus::Approved;
+            $lockedSubmission->approved_by = $admin->id;
+            $lockedSubmission->approved_at = now();
+            $lockedSubmission->save();
+
+            $lockedSubmission->setRelation('approvedBy', $admin);
+            $lockedSubmission->task->activity->setRelation('territory', $lockedTerritory);
+
+            event(new SubmissionApproved($lockedSubmission, $admin, $attack));
+
+            if ($captured) {
+                event(new TerritoryCaptured(
+                    territory: $lockedTerritory,
+                    team: $team,
+                    submission: $lockedSubmission,
+                    attack: $attack,
+                    defenceBefore: $defenceBefore,
+                ));
+            } else {
+                event(new AttackFailed(
+                    territory: $lockedTerritory,
+                    submission: $lockedSubmission,
+                    attack: $attack,
+                    defenceBefore: $defenceBefore,
+                    defenceReducedBy: $defenceReducedBy,
+                    defenceAfter: $defenceAfter,
+                ));
+            }
+
+            return new ApproveSubmissionResult(
+                submission: $lockedSubmission->fresh([
+                    'approvedBy',
+                    'submittedBy.team',
+                    'task.activity.territory',
+                    'modifiers',
+                ]) ?? $lockedSubmission,
+                territory: $lockedTerritory->fresh() ?? $lockedTerritory,
+                captured: $captured,
+                attack: $attack,
+                defenceReducedBy: $defenceReducedBy,
+                defenceAfter: $defenceAfter,
+            );
+        });
+    }
+
+    public function rejectSubmission(Submission $submission, Admin $admin): Submission {
+        return DB::transaction(function () use ($submission, $admin): Submission {
+            /** @var Submission $lockedSubmission */
+            $lockedSubmission = Submission::query()
+                ->lockForUpdate()
+                ->findOrFail($submission->id);
+
+            $this->ensurePending($lockedSubmission);
+
+            $lockedSubmission->status = SubmissionStatus::Rejected;
+            $lockedSubmission->approved_by = $admin->id;
+            $lockedSubmission->approved_at = now();
+            $lockedSubmission->save();
+
+            $lockedSubmission->setRelation('approvedBy', $admin);
+
+            event(new SubmissionRejected($lockedSubmission, $admin));
+
+            return $lockedSubmission->fresh([
+                'approvedBy',
+                'submittedBy',
+                'task.activity.territory',
+                'modifiers',
+            ]) ?? $lockedSubmission;
+        });
+    }
+
+    private function ensurePending(Submission $submission): void {
+        if ($submission->status !== SubmissionStatus::Pending) {
+            throw new InvalidSubmissionStatus($submission);
+        }
+    }
+
+    private function ensureNotHeldByTeam(Submission $submission, Territory $territory, Team $team): void {
+        if ((int) $territory->captured_by_team_id === (int) $team->id) {
+            throw new TerritoryAlreadyHeld($submission, $territory, $team);
+        }
+    }
+
+    private function territoryFor(Submission $submission): Territory {
+        $submission->loadMissing('task.activity.territory');
+
+        return $submission->task->activity->territory;
+    }
+
+    private function shouldCapture(
+        AttackSimulation $attack,
+        int $currentDefence,
+        ?TaskStrategy $strategy,
+    ): bool {
+        if ($attack->actualTotal >= $currentDefence) {
+            return true;
+        }
+
+        return $this->failChip($attack, $strategy) >= $currentDefence;
+    }
+
+    private function failChip(AttackSimulation $attack, ?TaskStrategy $strategy): int {
+        $raw = match ($strategy) {
+            TaskStrategy::MachineGun => $attack->main->actual,
+            default => $attack->main->minimum,
+        };
+
+        return max(0, $raw);
+    }
+}

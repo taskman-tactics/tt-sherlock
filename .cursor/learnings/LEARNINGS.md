@@ -95,3 +95,21 @@ Action: pending
 Source: feedback
 Finding: Territory channel topic templates must start with a lone `.` on the first line so Discord processes the following newline; removing it collapses the topic formatting.
 Why structural: Discord channel-topic markdown/newline handling is quirky — preserve intentional leading punctuation when building multi-line topics.
+
+### 2026-10-29 — DiscordPHP Collection::first() ignores callbacks
+Action: pending
+Source: feedback
+Finding: `/submit` notes never appeared on the thread message because `componentByCustomId()` used `$components->first(fn ...)`. DiscordPHP’s `Collection::first()` takes no callback and always returns the first item (the Task select); Notes’ `value` was therefore always empty. Screenshot worked only because it used `resolved.attachments`.
+Why structural: Never pass a predicate to DiscordPHP `Collection::first()` — use `find()` / `filter()`. Do not assume Laravel Collection semantics on DiscordPHP collections.
+
+### 2026-10-29 — Confirm tt-tooling math against live schema before porting
+Action: pending
+Source: grill / design session (GameCoordinator)
+Finding: `tt-tooling` is a Monte Carlo sim, not the live engine. It uses `normal` vs DB `regular`, speaks defence while columns are `*_hitpoints`, has no modifiers/events/points, and allows negative defence — live rules (chip-to-zero Capture, reset to base, modifier aggregation) diverge and must be confirmed, not copied blindly.
+Why structural: Sibling “reference” projects encode intent imperfectly; always diff their formulas/names against the live schema and product rules before porting.
+
+### 2026-10-29 — Game Events live in App\Game\Events, not App\Events
+Action: applied
+Source: feedback
+Finding: `App\Events` is reserved for Laracord Discord event listeners. Domain “Game Events” (`SubmissionApproved`, `TerritoryCaptured`, …) belong under `App\Game\Events`.
+Why structural: Sharing a namespace with framework-discovered listeners is the wrong convention even if discovery filters by base class — keep Game Events with the game module. Recorded as always-applied rule `.cursor/rules/game-events-namespace.mdc`.

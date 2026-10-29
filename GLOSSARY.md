@@ -1,0 +1,54 @@
+# Taskman Tactics
+
+Domain language for the territory-control competition bot and its Discord surfaces.
+
+## Language
+
+**Territory**:
+A controllable map region with Defence and optional ownership by a Team.
+_Avoid_: zone, area, tile
+
+**Territory channel**:
+A Discord text channel that belongs to exactly one Territory via that Territory's `discord_channel_id`. Slash commands that are territory-scoped may only run here.
+_Avoid_: region channel, drop channel
+
+**Defence**:
+A Territory's defensive strength. Spoken as Defence; stored as hitpoints (`base_hitpoints`, `current_hitpoints`, `max_hitpoints`).
+_Avoid_: HP, health (in domain talk)
+
+**Capture**:
+A Team taking ownership of a Territory when an Attack beats its current Defence outright, or when a failed Attack's Defence chip still reduces current Defence to zero.
+_Avoid_: claim territory, conquer (unless casual speech)
+
+**Attack**:
+The combat resolution of an approved Submission against a Territory's Defence, using the Task's attack roll plus any Modifier rolls on that Submission.
+_Avoid_: hit, strike, damage roll (unless describing a chip to Defence)
+
+**Task**:
+A completable objective tied to an Activity in a Territory, with an attack roll and a strategy that shapes failed-Attack Defence reduction.
+_Avoid_: drop (the Task itself; drops are probabilistic in simulation only)
+
+**Submission**:
+A player's claim that they completed a Task in a Territory their Team does not currently hold, backed by screenshot evidence and reviewed by an Admin.
+_Avoid_: drop, submit drop, claim
+
+**Submission status**:
+One of pending, approved, or rejected. Pending means awaiting Admin review; approved and rejected are terminal review outcomes.
+_Avoid_: denied (prefer rejected for the status itself)
+
+**Player**:
+A registered contest participant identified by their Discord user id. Only Players may create Submissions.
+_Avoid_: user, member (when meaning the registered participant)
+
+**Admin**:
+A staff reviewer synced from the Discord Admin role, identified by Discord user id. Admins approve or reject Submissions.
+_Avoid_: moderator, reviewer (unless speaking generically)
+
+**Review**:
+An Admin’s approve or reject action on a pending Submission. Both outcomes record who reviewed it and when.
+_Avoid_: audit, moderation pass, deny (prefer reject for the Review outcome)
+
+**Game Event**:
+A domain notification that something happened in game resolution (submission review, Capture, failed Attack). Distinct from Discord gateway listeners.
+_Avoid_: Discord event, Laracord event (when meaning game resolution)
+

@@ -16,6 +16,7 @@ class ModifierFactory extends Factory {
         return [
             'label' => fake()->unique()->words(2, true),
             'description' => fake()->optional()->sentence(),
+            'additional_roll' => fake()->optional()->bothify('1d##'),
         ];
     }
 }
