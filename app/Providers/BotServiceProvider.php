@@ -2,9 +2,11 @@
 
 namespace App\Providers;
 
+use App\Game\Listeners\LogGameEvent;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Event;
 use Laracord\Commands\HelpCommand;
 use Laracord\Laracord;
 use Laracord\LaracordServiceProvider;
@@ -36,5 +38,7 @@ class BotServiceProvider extends LaracordServiceProvider {
         parent::boot();
 
         Model::unguard();
+
+        Event::listen('App\Game\Events\*', LogGameEvent::class);
     }
 }
