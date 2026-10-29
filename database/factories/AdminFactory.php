@@ -24,4 +24,11 @@ class AdminFactory extends Factory {
             'password' => 'password',
         ];
     }
+
+    public function withoutEmail(): static {
+        return $this->state(fn (): array => [
+            'email' => null,
+            'email_verified_at' => null,
+        ]);
+    }
 }

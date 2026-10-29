@@ -5,6 +5,7 @@ namespace App\Models;
 use Database\Factories\AdminFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
@@ -23,19 +24,18 @@ class Admin extends Model {
         ];
     }
 
+    /**
+     * @return HasMany<Submission, $this>
+     */
+    public function approvedSubmissions(): HasMany {
+        return $this->hasMany(Submission::class, 'approved_by');
+    }
+
     public function initials(): string {
         $initials = Str::initials($this->name, true);
 
         return Str::length($initials) > 1
             ? Str::substr($initials, 0, 1).Str::substr($initials, -1)
             : $initials;
-    }
-
-    public function getFilamentAvatarUrl(): ?string {
-        return $this->avatar_url;
-    }
-
-    public function canAccessPanel(Panel $panel): bool {
-        return true;
     }
 }

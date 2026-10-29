@@ -72,4 +72,73 @@ class Territory extends Model {
             'adjacent_territory_id',
         )->withTimestamps();
     }
+
+    /**
+     * Attach an adjacency in both directions.
+     */
+    public function attachAdjacent(Territory|int $territory): void {
+        $adjacentId = $this->normalizeAdjacentId($territory);
+
+        if ($adjacentId === null) {
+            return;
+        }
+
+        $this->adjacentTerritories()->syncWithoutDetaching([$adjacentId]);
+        static::query()->find($adjacentId)?->adjacentTerritories()->syncWithoutDetaching([(int) $this->getKey()]);
+    }
+
+    /**
+     * Detach an adjacency in both directions.
+     */
+    public function detachAdjacent(Territory|int $territory): void {
+        $adjacentId = $this->normalizeAdjacentId($territory);
+
+        if ($adjacentId === null) {
+            return;
+        }
+
+        $this->adjacentTerritories()->detach($adjacentId);
+        static::query()->find($adjacentId)?->adjacentTerritories()->detach($this->getKey());
+    }
+
+    /**
+     * Replace this territory's adjacencies, keeping the reverse links in sync.
+     *
+     * @param  list<int|string>|array<int, int|string>  $adjacentIds
+     */
+    public function syncAdjacentTerritories(array $adjacentIds): void {
+        $desired = collect($adjacentIds)
+            ->map(fn (int|string $id): int => (int) $id)
+            ->unique()
+            ->reject(fn (int $id): bool => $id === (int) $this->getKey())
+            ->values()
+            ->all();
+
+        $previous = $this->adjacentTerritories()
+            ->pluck('territories.id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all();
+
+        $this->adjacentTerritories()->sync($desired);
+
+        foreach (array_diff($previous, $desired) as $detachedId) {
+            static::query()->find($detachedId)?->adjacentTerritories()->detach($this->getKey());
+        }
+
+        foreach (array_diff($desired, $previous) as $attachedId) {
+            static::query()->find($attachedId)?->adjacentTerritories()->syncWithoutDetaching([(int) $this->getKey()]);
+        }
+    }
+
+    private function normalizeAdjacentId(Territory|int $territory): ?int {
+        $adjacentId = $territory instanceof Territory
+            ? (int) $territory->getKey()
+            : (int) $territory;
+
+        if ($adjacentId === (int) $this->getKey()) {
+            return null;
+        }
+
+        return $adjacentId;
+    }
 }
