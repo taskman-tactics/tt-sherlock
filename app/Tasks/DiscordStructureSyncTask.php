@@ -4,9 +4,12 @@ namespace App\Tasks;
 
 use App\Enums\Discord\KnownServer;
 use App\Models\Region;
+use App\Models\Team;
 use App\Models\Territory;
 use Discord\Parts\Channel\Channel;
+use Discord\Parts\Channel\Overwrite;
 use Discord\Parts\Guild\Guild;
+use Discord\Parts\Guild\Role;
 use Laracord\Tasks\Task;
 use React\Promise\PromiseInterface;
 use Throwable;
@@ -45,12 +48,177 @@ class DiscordStructureSyncTask extends Task {
         }
 
         $territoriesSynced = 0;
-        foreach (Territory::with('region')->get() as $territory) {
+        foreach (Territory::with(['region', 'capturedBy'])->get() as $territory) {
             yield $this->syncTerritory($guild, $territory);
             $territoriesSynced++;
         }
 
-        $this->logger()->info("Synced {$regionsSynced} regions and {$territoriesSynced} territories");
+        $teamChannelAccess = $this->buildTeamChannelAccess();
+        $territoryChannelIds = Territory::query()
+            ->whereNotNull('discord_channel_id')
+            ->pluck('discord_channel_id')
+            ->all();
+
+        $permissionsSynced = 0;
+        foreach ($teamChannelAccess as $discordRoleId => $channelIds) {
+            yield $this->syncTeamChannelPermissions(
+                $guild,
+                $discordRoleId,
+                $channelIds,
+                $territoryChannelIds,
+            );
+            $permissionsSynced++;
+        }
+
+        $this->logger()->info(
+            "Synced {$regionsSynced} regions, {$territoriesSynced} territories,"
+            ." and channel permissions for {$permissionsSynced} teams"
+        );
+    }
+
+    /**
+     * Channel IDs each team role should be able to view: held territories plus
+     * any territory adjacent to a held one.
+     *
+     * @return array<string, list<string>> discord role id => discord channel ids
+     */
+    private function buildTeamChannelAccess(): array {
+        $access = [];
+
+        $teams = Team::query()
+            ->with([
+                'heldTerritories:id,captured_by_team_id,discord_channel_id',
+                'heldTerritories.adjacentTerritories:id,discord_channel_id',
+            ])
+            ->get(['id', 'discord_role_id']);
+
+        foreach ($teams as $team) {
+            $channelIds = [];
+
+            foreach ($team->heldTerritories as $held) {
+                if (filled($held->discord_channel_id)) {
+                    $channelIds[$held->discord_channel_id] = true;
+                }
+
+                foreach ($held->adjacentTerritories as $adjacent) {
+                    if (filled($adjacent->discord_channel_id)) {
+                        $channelIds[$adjacent->discord_channel_id] = true;
+                    }
+                }
+            }
+
+            $access[$team->discord_role_id] = array_keys($channelIds);
+        }
+
+        return $access;
+    }
+
+    /**
+     * @param  list<string>  $allowedChannelIds
+     * @param  list<string>  $territoryChannelIds
+     */
+    private function syncTeamChannelPermissions(
+        Guild $guild,
+        string $discordRoleId,
+        array $allowedChannelIds,
+        array $territoryChannelIds,
+    ): PromiseInterface {
+        return promiseFromGenerator(
+            $this->doSyncTeamChannelPermissions(
+                $guild,
+                $discordRoleId,
+                $allowedChannelIds,
+                $territoryChannelIds,
+            )
+        )->then(
+            fn () => null,
+            function ($error) use ($discordRoleId): null {
+                $reason = $error instanceof Throwable ? $error->getMessage() : (string) $error;
+                $this->logger()->error(
+                    "Failed to sync channel permissions for team role {$discordRoleId}: {$reason}"
+                );
+
+                return null;
+            },
+        );
+    }
+
+    /**
+     * @param  list<string>  $allowedChannelIds
+     * @param  list<string>  $territoryChannelIds
+     * @return \Generator<int, PromiseInterface, mixed, void>
+     */
+    private function doSyncTeamChannelPermissions(
+        Guild $guild,
+        string $discordRoleId,
+        array $allowedChannelIds,
+        array $territoryChannelIds,
+    ): \Generator {
+        $role = $guild->roles->get('id', $discordRoleId);
+        if (! $role instanceof Role) {
+            $this->logger()->warning("Team role {$discordRoleId} missing in guild; skipping permission sync");
+
+            return;
+        }
+
+        $allowed = array_fill_keys($allowedChannelIds, true);
+
+        foreach ($territoryChannelIds as $channelId) {
+            $channel = $guild->channels->get('id', $channelId);
+            if (! $this->isTerritoryChannel($channel)) {
+                $this->logger()->warning(
+                    "Skipping permission sync for missing territory channel {$channelId} (role {$discordRoleId})"
+                );
+
+                continue;
+            }
+
+            if (isset($allowed[$channelId])) {
+                yield $this->grantTeamViewChannel($channel, $role);
+            } else {
+                yield $this->revokeTeamViewChannel($channel, $role);
+            }
+        }
+    }
+
+    private function grantTeamViewChannel(Channel $channel, Role $role): PromiseInterface {
+        $existing = $channel->overwrites->get('id', $role->id);
+
+        if ($existing instanceof Overwrite
+            && $existing->allow->view_channel
+            && ! $existing->deny->view_channel
+        ) {
+            return resolve(null);
+        }
+
+        if ($existing instanceof Overwrite) {
+            $existing->allow->view_channel = true;
+            $existing->deny->view_channel = false;
+
+            return $channel->setOverwrite($role, $existing);
+        }
+
+        return $channel->setPermissions($role, ['view_channel']);
+    }
+
+    private function revokeTeamViewChannel(Channel $channel, Role $role): PromiseInterface {
+        $existing = $channel->overwrites->get('id', $role->id);
+        if (! $existing instanceof Overwrite || ! $existing->allow->view_channel) {
+            return resolve(null);
+        }
+
+        $existing->allow->view_channel = false;
+
+        if ($this->overwriteIsEmpty($existing)) {
+            return $channel->overwrites->delete($existing);
+        }
+
+        return $channel->setOverwrite($role, $existing);
+    }
+
+    private function overwriteIsEmpty(Overwrite $overwrite): bool {
+        return (string) $overwrite->allow->bitwise === '0'
+            && (string) $overwrite->deny->bitwise === '0';
     }
 
     private function syncRegion(Guild $guild, Region $region): PromiseInterface {
@@ -151,6 +319,12 @@ class DiscordStructureSyncTask extends Task {
             $needsSave = true;
         }
 
+        $topic = $this->territoryChannelTopic($territory);
+        if ($channel->topic !== $topic) {
+            $channel->topic = $topic;
+            $needsSave = true;
+        }
+
         if (! $needsSave) {
             return resolve($channel);
         }
@@ -167,6 +341,7 @@ class DiscordStructureSyncTask extends Task {
             'name' => $territory->slug,
             'type' => Channel::TYPE_GUILD_TEXT,
             'parent_id' => $sectionId,
+            'topic' => $this->territoryChannelTopic($territory),
         ]);
 
         return $channel->save()->then(function (Channel $channel) use ($territory): Channel {
@@ -175,6 +350,25 @@ class DiscordStructureSyncTask extends Task {
 
             return $channel;
         });
+    }
+
+    private function territoryChannelTopic(Territory $territory): string {
+        $holder = $territory->capturedBy;
+        $heldBy = $holder !== null
+            ? "<@&{$holder->discord_role_id}>"
+            : 'None';
+
+        $territoryLink = "https://map.taskman-tactics.win/territories/{$territory->slug}";
+        $regionLink = "https://map.taskman-tactics.win/regions/{$territory->region->id}";
+
+        // Leading "." so Discord keeps the following newline in the channel topic.
+        return <<<TOPIC
+			.
+			**Territory:** [{$territory->name}]({$territoryLink})
+			**Region:** [{$territory->region->name}]({$regionLink})
+			**Held by:** {$heldBy}
+			**Defence:** {$territory->current_hitpoints}/{$territory->max_hitpoints}
+			TOPIC;
     }
 
     private function isRegionSection(mixed $section): bool {

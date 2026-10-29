@@ -83,3 +83,15 @@ Action: pending
 Source: feedback
 Finding: `TerritoryChannelGuard` queried `territories` on every `MESSAGE_CREATE`; the preferred approach is caching the channel ID list (e.g. 5m TTL) and membership-checking that list.
 Why structural: High-frequency Discord events (`MESSAGE_CREATE`, etc.) should not hit the DB per event for slowly changing membership sets — prefer a short-TTL cached snapshot.
+
+### 2026-10-27 — Use Herd MySQL, not local sqlite, for schema/data
+Action: pending
+Source: feedback
+Finding: Inspected `database/database.sqlite` for territories/adjacencies, but this app’s real data is on Herd MySQL (`DB_CONNECTION=mysql`, database `laravel`). The sqlite file is stale/incomplete.
+Why structural: For schema or data questions in this repo, start from Herd site info / the configured MySQL connection — do not treat `database.sqlite` as authoritative.
+
+### 2026-10-29 — Discord channel topics need a leading "." before a newline
+Action: pending
+Source: feedback
+Finding: Territory channel topic templates must start with a lone `.` on the first line so Discord processes the following newline; removing it collapses the topic formatting.
+Why structural: Discord channel-topic markdown/newline handling is quirky — preserve intentional leading punctuation when building multi-line topics.
