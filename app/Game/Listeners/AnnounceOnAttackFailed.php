@@ -5,7 +5,9 @@ namespace App\Game\Listeners;
 use App\Discord\Combat\CombatOutcomeMessage;
 use App\Game\Events\AttackFailed;
 
-class AnnounceAttackFailed extends AnnounceCombatOutcome {
+class AnnounceOnAttackFailed {
+    use PostsDiscordAnnouncements;
+
     public function handle(AttackFailed $event): void {
         $event->submission->loadMissing(['submittedBy.team']);
 

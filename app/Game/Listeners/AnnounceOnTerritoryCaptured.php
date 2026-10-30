@@ -5,7 +5,9 @@ namespace App\Game\Listeners;
 use App\Discord\Combat\CombatOutcomeMessage;
 use App\Game\Events\TerritoryCaptured;
 
-class AnnounceTerritoryCaptured extends AnnounceCombatOutcome {
+class AnnounceOnTerritoryCaptured {
+    use PostsDiscordAnnouncements;
+
     public function handle(TerritoryCaptured $event): void {
         $this->postToReviewThread(
             $event->submission,

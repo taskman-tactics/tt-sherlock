@@ -12,7 +12,7 @@ use Discord\Parts\Channel\Thread\Thread;
 use Laracord\HasLaracord;
 use Throwable;
 
-abstract class AnnounceCombatOutcome {
+trait PostsDiscordAnnouncements {
     use HasLaracord;
 
     protected function postToReviewThread(Submission $submission, string $body): void {
@@ -20,7 +20,7 @@ abstract class AnnounceCombatOutcome {
 
         if ($threadId === null) {
             $this->logger()->error(
-                "Cannot announce combat outcome for submission #{$submission->id}: Review thread id is missing.",
+                "Cannot announce for submission #{$submission->id}: Review thread id is missing.",
             );
 
             return;
@@ -34,7 +34,7 @@ abstract class AnnounceCombatOutcome {
 
         if (! $channel instanceof Channel) {
             $this->logger()->error(
-                "Cannot announce combat outcome for submission #{$submission->id}: could not resolve Territory channel.",
+                "Cannot announce for submission #{$submission->id}: could not resolve Territory channel.",
             );
 
             return;
@@ -42,18 +42,18 @@ abstract class AnnounceCombatOutcome {
 
         $channel->threads->fetch($threadId)->then(
             function (Thread $thread) use ($submission, $body) {
-                return $this->sendMessage($thread, $body)->then(
+                return $this->sendAnnouncement($thread, $body)->then(
                     null,
                     function ($error) use ($submission) {
                         $this->logger()->error(
-                            "Failed to post combat outcome in Review thread for submission #{$submission->id}: {$this->errorMessage($error)}",
+                            "Failed to post announcement in Review thread for submission #{$submission->id}: {$this->announcementErrorMessage($error)}",
                         );
                     },
                 );
             },
             function ($error) use ($submission) {
                 $this->logger()->error(
-                    "Cannot announce combat outcome for submission #{$submission->id}: {$this->errorMessage($error)}",
+                    "Cannot announce for submission #{$submission->id}: {$this->announcementErrorMessage($error)}",
                 );
             },
         );
@@ -64,7 +64,7 @@ abstract class AnnounceCombatOutcome {
 
         if ($channelId === null) {
             $this->logger()->error(
-                "Cannot announce combat outcome for territory #{$territory->id}: Discord channel id is missing.",
+                "Cannot announce for territory #{$territory->id}: Discord channel id is missing.",
             );
 
             return;
@@ -75,23 +75,23 @@ abstract class AnnounceCombatOutcome {
 
         if (! $channel instanceof Channel) {
             $this->logger()->error(
-                "Cannot announce combat outcome for territory #{$territory->id}: could not resolve Territory channel {$channelId}.",
+                "Cannot announce for territory #{$territory->id}: could not resolve Territory channel {$channelId}.",
             );
 
             return;
         }
 
-        $this->sendMessage($channel, $body)->then(
+        $this->sendAnnouncement($channel, $body)->then(
             null,
             function ($error) use ($territory) {
                 $this->logger()->error(
-                    "Failed to post combat outcome in Territory channel for territory #{$territory->id}: {$this->errorMessage($error)}",
+                    "Failed to post announcement in Territory channel for territory #{$territory->id}: {$this->announcementErrorMessage($error)}",
                 );
             },
         );
     }
 
-    protected function sendMessage(Channel|Thread $target, string $body) {
+    protected function sendAnnouncement(Channel|Thread $target, string $body) {
         $builder = MessageBuilder::new()
             ->setContent($body)
             ->setAllowedMentions(AllowedMentions::none());
@@ -99,7 +99,7 @@ abstract class AnnounceCombatOutcome {
         return $target->sendMessage($builder);
     }
 
-    protected function errorMessage(mixed $error): string {
+    protected function announcementErrorMessage(mixed $error): string {
         return $error instanceof Throwable ? $error->getMessage() : (string) $error;
     }
 }

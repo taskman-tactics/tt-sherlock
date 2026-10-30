@@ -3,12 +3,14 @@
 namespace App\Providers;
 
 use App\Game\Events\AttackFailed;
+use App\Game\Events\PointsAwarded;
 use App\Game\Events\SubmissionApproved;
 use App\Game\Events\SubmissionCreated;
 use App\Game\Events\SubmissionRejected;
 use App\Game\Events\TerritoryCaptured;
-use App\Game\Listeners\AnnounceAttackFailed;
-use App\Game\Listeners\AnnounceTerritoryCaptured;
+use App\Game\Listeners\AnnounceOnAttackFailed;
+use App\Game\Listeners\AnnounceOnPointsAwarded;
+use App\Game\Listeners\AnnounceOnTerritoryCaptured;
 use App\Game\Listeners\CloseThreadOnSubmissionReviewed;
 use App\Game\Listeners\CreateThreadOnSubmissionCreated;
 use App\Game\Listeners\PersistOnGameEvent;
@@ -51,9 +53,10 @@ class BotServiceProvider extends LaracordServiceProvider {
 
         Event::listen('App\Game\Events\*', PersistOnGameEvent::class);
         Event::listen(SubmissionCreated::class, CreateThreadOnSubmissionCreated::class);
-        Event::listen(AttackFailed::class, AnnounceAttackFailed::class);
-        Event::listen(TerritoryCaptured::class, AnnounceTerritoryCaptured::class);
+        Event::listen(AttackFailed::class, AnnounceOnAttackFailed::class);
+        Event::listen(TerritoryCaptured::class, AnnounceOnTerritoryCaptured::class);
         Event::listen(TerritoryCaptured::class, RejectPendingSubmissionsOnTerritoryCaptured::class);
+        Event::listen(PointsAwarded::class, AnnounceOnPointsAwarded::class);
         Event::listen(
             [SubmissionApproved::class, SubmissionRejected::class],
             CloseThreadOnSubmissionReviewed::class,

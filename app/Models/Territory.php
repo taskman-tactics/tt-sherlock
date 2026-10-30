@@ -32,6 +32,7 @@ class Territory extends Model {
     protected function casts(): array {
         return [
             'captured_at' => 'datetime',
+            'last_awarded_points_at' => 'datetime',
         ];
     }
 

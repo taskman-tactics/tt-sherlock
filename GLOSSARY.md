@@ -4,9 +4,13 @@ Domain language for the territory-control competition bot and its Discord surfac
 
 ## Language
 
+**Region**:
+A named group of Territories on the contest map (for example Morytania). Discord category sections correspond to Regions.
+_Avoid_: area, zone, map section (when meaning the Region entity)
+
 **Territory**:
-A controllable map region with Defence and optional ownership by a Team.
-_Avoid_: zone, area, tile
+A controllable location on the map with Defence and optional ownership by a Team. Belongs to exactly one Region.
+_Avoid_: zone, area, tile, region (when meaning a single Territory)
 
 **Territory channel**:
 A Discord text channel that belongs to exactly one Territory via that Territory's `discord_channel_id`. Slash commands that are territory-scoped may only run here.
@@ -29,8 +33,12 @@ The 1-based count of times a given Team has Captured a given Territory over the 
 _Avoid_: capture count, times captured (when meaning this ordinal)
 
 **Points**:
-A Team's contest score. Increased by awards such as Capture awards.
+A Team's contest score. Increased by awards such as Capture awards and holding awards.
 _Avoid_: score, XP, credits
+
+**Holding award**:
+A Points award for a Team that has continuously owned a Territory through a completed holding period since Capture (or since the previous Holding award on that Territory). May include a Region monopoly bonus when that Team owns every Territory in the Region at award time.
+_Avoid_: hold points, occupancy points, tick points
 
 **Attack**:
 The combat resolution of an approved Submission against a Territory's Defence, using the Task's attack roll plus any Modifier rolls on that Submission.
@@ -65,6 +73,6 @@ The Discord thread used for Admin Review of one Submission. Created when the Sub
 _Avoid_: submission thread, drop thread
 
 **Game Event**:
-A domain notification that something happened in the game (submission creation, submission review, Capture, failed Attack). Distinct from Discord gateway listeners.
+A domain notification that something happened in the game (submission creation, submission review, Capture, failed Attack, Points award). Distinct from Discord gateway listeners.
 _Avoid_: Discord event, Laracord event (when meaning game resolution)
 

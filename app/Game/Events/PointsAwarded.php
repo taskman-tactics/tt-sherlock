@@ -19,7 +19,7 @@ class PointsAwarded implements ShouldDispatchAfterCommit {
         public Team $team,
         public int $points,
         public Territory $territory,
-        public int $captureNumber,
+        public ?int $captureNumber,
         public PointsAwardReason $reason,
     ) {}
 }

@@ -22,6 +22,7 @@ use App\Models\Submission;
 use App\Models\Task;
 use App\Models\Team;
 use App\Models\Territory;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class GameCoordinator {
@@ -239,6 +240,96 @@ class GameCoordinator {
         ));
 
         return $points;
+    }
+
+    public function checkForPendingHoldingPoints(): void {
+        $dueBefore = now()->subHours(8);
+
+        Territory::query()
+            ->whereNotNull('captured_by_team_id')
+            ->whereNotNull('captured_at')
+            ->orderBy('id')
+            ->each(function (Territory $territory) use ($dueBefore): void {
+                $baseline = $this->holdingPointsBaseline($territory);
+
+                if ($baseline === null || $baseline->greaterThan($dueBefore)) {
+                    return;
+                }
+
+                $this->awardHoldingPoints($territory);
+            });
+    }
+
+    public function awardHoldingPoints(Territory $territory): int {
+        return DB::transaction(function () use ($territory): int {
+            /** @var Territory $lockedTerritory */
+            $lockedTerritory = Territory::query()
+                ->lockForUpdate()
+                ->findOrFail($territory->id);
+
+            if (
+                $lockedTerritory->captured_by_team_id === null
+                || $lockedTerritory->captured_at === null
+            ) {
+                return 0;
+            }
+
+            $baseline = $this->holdingPointsBaseline($lockedTerritory);
+            $dueBefore = now()->subHours(8);
+
+            if ($baseline === null || $baseline->greaterThan($dueBefore)) {
+                return 0;
+            }
+
+            /** @var Team $lockedTeam */
+            $lockedTeam = Team::query()
+                ->lockForUpdate()
+                ->findOrFail($lockedTerritory->captured_by_team_id);
+
+            $points = $this->teamHoldsEntireRegion($lockedTeam, $lockedTerritory) ? 2 : 1;
+
+            $lockedTeam->increment('points', $points);
+            $lockedTeam->refresh();
+
+            $lockedTerritory->last_awarded_points_at = $baseline->copy()->addHours(8);
+            $lockedTerritory->save();
+
+            event(new PointsAwarded(
+                team: $lockedTeam,
+                points: $points,
+                territory: $lockedTerritory,
+                captureNumber: null,
+                reason: PointsAwardReason::TerritoryHeld,
+            ));
+
+            return $points;
+        });
+    }
+
+    private function holdingPointsBaseline(Territory $territory): ?Carbon {
+        if ($territory->captured_at === null) {
+            return null;
+        }
+
+        if (
+            $territory->last_awarded_points_at !== null
+            && $territory->last_awarded_points_at->greaterThan($territory->captured_at)
+        ) {
+            return $territory->last_awarded_points_at;
+        }
+
+        return $territory->captured_at;
+    }
+
+    private function teamHoldsEntireRegion(Team $team, Territory $territory): bool {
+        return ! Territory::query()
+            ->where('region_id', $territory->region_id)
+            ->where(function ($query) use ($team): void {
+                $query
+                    ->whereNull('captured_by_team_id')
+                    ->orWhere('captured_by_team_id', '!=', $team->id);
+            })
+            ->exists();
     }
 
     private function ensurePending(Submission $submission): void {
