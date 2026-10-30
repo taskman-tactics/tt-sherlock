@@ -9,6 +9,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Event Schedule
+    |--------------------------------------------------------------------------
+    |
+    | Contest start time (UTC). Reinforcement arrival thresholds are every
+    | six hours from this instant, unless a territory is in its capture grace
+    | window.
+    |
+    */
+
+    'event_starts_at' => env('EVENT_STARTS_AT', '2026-10-30T16:07:00Z'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Default Server
     |--------------------------------------------------------------------------
     |

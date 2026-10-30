@@ -65,6 +65,13 @@ class Territory extends Model {
     }
 
     /**
+     * @return HasMany<Reinforcement, $this>
+     */
+    public function reinforcements(): HasMany {
+        return $this->hasMany(Reinforcement::class);
+    }
+
+    /**
      * Territories that share a border with this one.
      *
      * Adjacency is stored in both directions so either side can query

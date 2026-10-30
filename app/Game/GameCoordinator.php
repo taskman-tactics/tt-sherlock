@@ -4,6 +4,7 @@ namespace App\Game;
 
 use App\Enums\PlayerType;
 use App\Enums\PointsAwardReason;
+use App\Enums\ReinforcementStatus;
 use App\Enums\SubmissionStatus;
 use App\Enums\TaskStrategy;
 use App\Enums\TaskTier;
@@ -11,6 +12,9 @@ use App\Game\Combat\AttackSimulation;
 use App\Game\Combat\AttackSimulator;
 use App\Game\Events\AttackFailed;
 use App\Game\Events\PointsAwarded;
+use App\Game\Events\ReinforcementDispatched;
+use App\Game\Events\ReinforcementReinforced;
+use App\Game\Events\ReinforcementReturned;
 use App\Game\Events\SubmissionApproved;
 use App\Game\Events\SubmissionCreated;
 use App\Game\Events\SubmissionRejected;
@@ -20,15 +24,18 @@ use App\Game\Events\TaskerSubmissionCreated;
 use App\Game\Events\TaskerSubmissionRejected;
 use App\Game\Events\TerritoryCaptured;
 use App\Game\Events\TroopsAwarded;
+use App\Game\Exceptions\InsufficientTroops;
 use App\Game\Exceptions\InvalidPlayerType;
 use App\Game\Exceptions\InvalidSubmissionStatus;
 use App\Game\Exceptions\InvalidTaskerSubmissionPassive;
 use App\Game\Exceptions\ModifierAttachmentNotFound;
 use App\Game\Exceptions\TerritoryAlreadyHeld;
+use App\Game\Exceptions\TerritoryNotHeld;
 use App\Models\Admin;
 use App\Models\Capture;
 use App\Models\Modifier;
 use App\Models\Player;
+use App\Models\Reinforcement;
 use App\Models\Submission;
 use App\Models\Task;
 use App\Models\TaskerSubmission;
@@ -36,11 +43,22 @@ use App\Models\Team;
 use App\Models\Territory;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 class GameCoordinator {
+    public const int REINFORCEMENT_TROOPS_PER_SIZE = 10;
+
+    public const int REINFORCEMENT_GRACE_MINUTES = 15;
+
+    public const int REINFORCEMENT_INTERVAL_HOURS = 6;
+
     public function __construct(
         private readonly AttackSimulator $attackSimulator,
     ) {}
+
+    public static function reinforcementTroopCost(int $size): int {
+        return $size * self::REINFORCEMENT_TROOPS_PER_SIZE;
+    }
 
     public function createSubmission(
         Player $player,
@@ -449,6 +467,85 @@ class GameCoordinator {
         return $points;
     }
 
+    public function dispatchReinforcement(Player $by, Territory $territory, int $size): Reinforcement {
+        if ($size < 1) {
+            throw new InvalidArgumentException('Reinforcement size must be at least 1.');
+        }
+
+        $by->loadMissing('team');
+        $team = $by->team;
+
+        if ($team === null) {
+            throw new TerritoryNotHeld($territory, null);
+        }
+
+        $reinforcement = DB::transaction(function () use ($by, $territory, $size, $team): Reinforcement {
+            /** @var Territory $lockedTerritory */
+            $lockedTerritory = Territory::query()
+                ->lockForUpdate()
+                ->findOrFail($territory->id);
+
+            if ((int) $lockedTerritory->captured_by_team_id !== (int) $team->id) {
+                throw new TerritoryNotHeld($lockedTerritory, $team);
+            }
+
+            /** @var Team $lockedTeam */
+            $lockedTeam = Team::query()
+                ->lockForUpdate()
+                ->findOrFail($team->id);
+
+            $cost = self::reinforcementTroopCost($size);
+            $available = (int) $lockedTeam->troops;
+
+            if ($available < $cost) {
+                throw new InsufficientTroops($lockedTeam, $cost, $available);
+            }
+
+            $lockedTeam->decrement('troops', $cost);
+            $lockedTeam->refresh();
+
+            $reinforcement = Reinforcement::query()->create([
+                'status' => ReinforcementStatus::Dispatched,
+                'team_id' => $lockedTeam->id,
+                'territory_id' => $lockedTerritory->id,
+                'size' => $size,
+                'troops' => $cost,
+                'dispatched_by' => $by->id,
+                'arrives_at' => $this->reinforcementArrivesAt($lockedTerritory, $lockedTeam),
+            ]);
+
+            $reinforcement->setRelation('team', $lockedTeam);
+            $reinforcement->setRelation('territory', $lockedTerritory);
+            $reinforcement->setRelation('dispatchedBy', $by);
+
+            event(new ReinforcementDispatched($reinforcement));
+
+            return $reinforcement;
+        });
+
+        $this->checkForDispatchedReinforcements();
+
+        return $reinforcement->fresh(['team', 'territory', 'dispatchedBy']) ?? $reinforcement;
+    }
+
+    public function reinforcementArrivesAt(Territory $territory, Team $team): Carbon {
+        if ($this->territoryHasReinforcementGrace($territory, $team)) {
+            return now()->subSecond();
+        }
+
+        return $this->nextReinforcementThreshold(now());
+    }
+
+    public function checkForDispatchedReinforcements(): void {
+        Reinforcement::query()
+            ->where('status', ReinforcementStatus::Dispatched)
+            ->where('arrives_at', '<=', now())
+            ->orderBy('id')
+            ->each(function (Reinforcement $reinforcement): void {
+                $this->resolveDispatchedReinforcement($reinforcement);
+            });
+    }
+
     public function checkForPendingHoldingPoints(): void {
         $dueBefore = now()->subHours(8);
 
@@ -511,6 +608,106 @@ class GameCoordinator {
 
             return $points;
         });
+    }
+
+    private function resolveDispatchedReinforcement(Reinforcement $reinforcement): void {
+        DB::transaction(function () use ($reinforcement): void {
+            /** @var Reinforcement $lockedReinforcement */
+            $lockedReinforcement = Reinforcement::query()
+                ->lockForUpdate()
+                ->findOrFail($reinforcement->id);
+
+            if (
+                $lockedReinforcement->status !== ReinforcementStatus::Dispatched
+                || $lockedReinforcement->arrives_at === null
+                || $lockedReinforcement->arrives_at->greaterThan(now())
+            ) {
+                return;
+            }
+
+            /** @var Territory $lockedTerritory */
+            $lockedTerritory = Territory::query()
+                ->lockForUpdate()
+                ->findOrFail($lockedReinforcement->territory_id);
+
+            /** @var Team $lockedTeam */
+            $lockedTeam = Team::query()
+                ->lockForUpdate()
+                ->findOrFail($lockedReinforcement->team_id);
+
+            if ((int) $lockedTerritory->captured_by_team_id === (int) $lockedTeam->id) {
+                $newDefence = min(
+                    (int) $lockedTerritory->current_hitpoints + (int) $lockedReinforcement->size,
+                    (int) $lockedTerritory->max_hitpoints,
+                );
+
+                $lockedTerritory->current_hitpoints = $newDefence;
+                $lockedTerritory->save();
+
+                $lockedReinforcement->status = ReinforcementStatus::Reinforced;
+                $lockedReinforcement->save();
+
+                $lockedReinforcement->setRelation('team', $lockedTeam);
+                $lockedReinforcement->setRelation('territory', $lockedTerritory);
+
+                event(new ReinforcementReinforced(
+                    reinforcement: $lockedReinforcement,
+                    territory: $lockedTerritory,
+                    newDefence: $newDefence,
+                ));
+
+                return;
+            }
+
+            $lockedTeam->increment('troops', (int) $lockedReinforcement->troops);
+            $lockedTeam->refresh();
+
+            $lockedReinforcement->status = ReinforcementStatus::Returned;
+            $lockedReinforcement->save();
+
+            $lockedReinforcement->setRelation('team', $lockedTeam);
+            $lockedReinforcement->setRelation('territory', $lockedTerritory);
+
+            event(new ReinforcementReturned(
+                reinforcement: $lockedReinforcement,
+                territory: $lockedTerritory,
+                team: $lockedTeam,
+            ));
+        });
+    }
+
+    private function territoryHasReinforcementGrace(Territory $territory, Team $team): bool {
+        if ((int) $territory->captured_by_team_id !== (int) $team->id) {
+            return false;
+        }
+
+        $capturedAt = $territory->captured_at;
+
+        if ($capturedAt === null) {
+            return false;
+        }
+
+        $now = now();
+
+        if ($capturedAt->greaterThan($now)) {
+            return false;
+        }
+
+        return $capturedAt->greaterThan($now->copy()->subMinutes(self::REINFORCEMENT_GRACE_MINUTES));
+    }
+
+    private function nextReinforcementThreshold(Carbon $after): Carbon {
+        $startsAt = Carbon::parse((string) config('taskman-tactics.event_starts_at'));
+
+        if ($after->lessThan($startsAt)) {
+            return $startsAt->copy();
+        }
+
+        $seconds = self::REINFORCEMENT_INTERVAL_HOURS * 3600;
+        $elapsed = $after->getTimestamp() - $startsAt->getTimestamp();
+        $periods = intdiv($elapsed, $seconds) + 1;
+
+        return $startsAt->copy()->addSeconds($periods * $seconds);
     }
 
     private function holdingPointsBaseline(Territory $territory): ?Carbon {

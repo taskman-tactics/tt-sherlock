@@ -94,4 +94,11 @@ class Team extends Model {
     public function captures(): HasMany {
         return $this->hasMany(Capture::class);
     }
+
+    /**
+     * @return HasMany<Reinforcement, $this>
+     */
+    public function reinforcements(): HasMany {
+        return $this->hasMany(Reinforcement::class);
+    }
 }

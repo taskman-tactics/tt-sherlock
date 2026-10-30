@@ -167,3 +167,15 @@ Action: pending
 Source: feedback (add-modifier Review message lost Approve/Deny)
 Finding: Editing a Review-thread message with only `setContent(...)` dropped the Approve/Deny buttons. Discord (via this edit path) does not preserve omitted components — rebuild them on every content edit (same `routePrefix('submit')` + Approve/Deny as `CreateThreadOnSubmissionCreated`).
 Why structural: Any listener that edits an interactive Discord message must explicitly re-attach components it intends to keep.
+
+### 2026-10-30 — “Only notify X” means AllowedMentions, not stripping mention markup
+Action: pending
+Source: feedback (MentionWatch)
+Finding: Asked to notify only Keltic (not the watched user), the reply content was rewritten to drop Alan’s `<@id>` instead of keeping both mentions and restricting pings with `AllowedMentions::none()->addUser($kelticUserId)` (same pattern as `AnnounceOnTroopsAwarded`).
+Why structural: In Discord, visible `@user` markup and who gets a notification are separate; selective notify always goes through `AllowedMentions`, not content edits.
+
+### 2026-10-30 — Discord `<t:…:R>` already includes a preposition
+Action: pending
+Source: feedback (reinforcement dispatched announcement)
+Finding: Wrote “Those troops will arrive at `<t:…:R>`”, which reads as “arrive at in 3 hours”. Relative timestamp markup already supplies “in …” / “… ago”; surrounding copy must not add “at”/“in” before it.
+Why structural: Any Discord relative-time announcement must treat `<t:unix:R>` as a full time phrase, not a bare clock value.

@@ -45,8 +45,20 @@ A Team's contest score. Increased by awards such as Capture awards and holding a
 _Avoid_: score, XP, credits, Troops
 
 **Troops**:
-A Team resource earned when a Tasker Submission is approved. Distinct from Points; spent later to Reinforce Territories.
-_Avoid_: Points, soldiers, reinforcements (when meaning the balance itself)
+A Team resource earned when a Tasker Submission is approved. Distinct from Points; spent by Captains and Lieutenants to dispatch Reinforcements.
+_Avoid_: Points, soldiers, Reinforcement (when meaning the Team balance itself)
+
+**Reinforcement**:
+A shipment of Troops spent by a Captain or Lieutenant to raise a held Territory's Defence. Created as Dispatched (Troops deducted immediately); on arrival becomes Reinforced (Defence raised, clamped to Max) if the Team still holds the Territory, or Returned (Troops refunded) if ownership changed. Arrives on the next six-hour event threshold, or immediately during a Territory's post-Capture grace window.
+_Avoid_: Fortify, heal, repair, Troops (when meaning the shipment)
+
+**Captain**:
+A Player rank that leads a Team. Captains (with Lieutenants) may dispatch Reinforcements.
+_Avoid_: leader, commander (when meaning this rank)
+
+**Lieutenant**:
+A Player rank that is second-in-command on a Team. Lieutenants (with Captains) may dispatch Reinforcements.
+_Avoid_: second, officer (when meaning this rank)
 
 **Holding award**:
 A Points award for a Team that has continuously owned a Territory through a completed holding period since Capture (or since the previous Holding award on that Territory). May include a Region monopoly bonus when that Team owns every Territory in the Region at award time.
@@ -105,5 +117,5 @@ The Discord thread used for Admin Review of one Submission or Tasker Submission.
 _Avoid_: submission thread, drop thread
 
 **Game Event**:
-A domain notification that something happened in the game (submission creation, submission review, Capture, failed Attack, Points award, Troops award). Distinct from Discord gateway listeners.
+A domain notification that something happened in the game (submission creation, submission review, Capture, failed Attack, Points award, Troops award, Reinforcement dispatch/arrival). Distinct from Discord gateway listeners.
 _Avoid_: Discord event, Laracord event (when meaning game resolution)
