@@ -344,12 +344,21 @@ class DiscordStructureSyncTask extends Task {
         Territory $territory,
         string $sectionId,
     ): PromiseInterface {
-        $channel = $guild->channels->create([
+        $attributes = [
             'name' => $territory->slug,
             'type' => Channel::TYPE_GUILD_TEXT,
             'parent_id' => $sectionId,
             'topic' => $this->territoryChannelTopic($territory),
-        ]);
+        ];
+
+        // Discord does not copy category overwrites on create; matching them is
+        // what marks the channel as permission-synced with its parent.
+        $overwrites = $this->categoryPermissionOverwrites($guild, $sectionId);
+        if ($overwrites !== null) {
+            $attributes['permission_overwrites'] = $overwrites;
+        }
+
+        $channel = $guild->channels->create($attributes);
 
         return $channel->save()->then(function (Channel $channel) use ($territory): Channel {
             $territory->discord_channel_id = $channel->id;
@@ -357,6 +366,25 @@ class DiscordStructureSyncTask extends Task {
 
             return $channel;
         });
+    }
+
+    /**
+     * @return list<array{id: string, type: int, allow: int|string, deny: int|string}>|null
+     */
+    private function categoryPermissionOverwrites(Guild $guild, string $sectionId): ?array {
+        $section = $guild->channels->get('id', $sectionId);
+        if (! $this->isRegionSection($section)) {
+            return null;
+        }
+
+        $overwrites = [];
+        foreach ($section->overwrites as $overwrite) {
+            if ($overwrite instanceof Overwrite) {
+                $overwrites[] = $overwrite->getUpdatableAttributes();
+            }
+        }
+
+        return $overwrites;
     }
 
     private function syncTeamTaskerSubmissionsChannel(Guild $guild, Team $team): PromiseInterface {
