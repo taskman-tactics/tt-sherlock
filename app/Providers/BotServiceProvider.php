@@ -2,8 +2,11 @@
 
 namespace App\Providers;
 
+use App\Game\Events\SubmissionApproved;
 use App\Game\Events\SubmissionCreated;
-use App\Game\Listeners\CreatedThreadOnSubmissionCreated;
+use App\Game\Events\SubmissionRejected;
+use App\Game\Listeners\CloseThreadOnSubmissionReviewed;
+use App\Game\Listeners\CreateThreadOnSubmissionCreated;
 use App\Game\Listeners\LogGameEvent;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -42,6 +45,10 @@ class BotServiceProvider extends LaracordServiceProvider {
         Model::unguard();
 
         Event::listen('App\Game\Events\*', LogGameEvent::class);
-        Event::listen(SubmissionCreated::class, CreatedThreadOnSubmissionCreated::class);
+        Event::listen(SubmissionCreated::class, CreateThreadOnSubmissionCreated::class);
+        Event::listen(
+            [SubmissionApproved::class, SubmissionRejected::class],
+            CloseThreadOnSubmissionReviewed::class,
+        );
     }
 }

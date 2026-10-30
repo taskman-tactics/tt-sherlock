@@ -14,7 +14,7 @@ use Discord\Parts\Channel\Thread\Thread;
 use Laracord\HasLaracord;
 use Throwable;
 
-class CreatedThreadOnSubmissionCreated {
+class CreateThreadOnSubmissionCreated {
     use HasLaracord;
 
     public function handle(SubmissionCreated $event): void {

@@ -125,3 +125,9 @@ Action: pending
 Source: incident
 Finding: Parallel Shell calls committing `tt-sherlock` and `tt-admin` raced on shared cwd; the sherlock `git add` ran against admin and failed (`GLOSSARY.md` missing) while admin still committed.
 Why structural: Git mutations that depend on working directory must be sequential (or always pass an absolute `-C`/working_directory and never assume isolation under parallel shell reuse).
+
+### 2026-10-29 — Acknowledge Discord interactions before GameCoordinator when listeners do Discord I/O
+Action: pending
+Source: grill / design session (CloseThreadOnSubmissionReviewed)
+Finding: `ShouldDispatchAfterCommit` Game Event listeners that touch Discord run (and start HTTP) before `GameCoordinator` returns to the slash/button handler. Acknowledging the interaction only after the domain call can blow Discord’s ~3s window. Ack/defer first, then call the coordinator; use ephemeral follow-ups for domain errors.
+Why structural: Any Discord component/modal path that triggers after-commit Discord side-effect listeners must acknowledge before the domain call.

@@ -2,7 +2,6 @@
 
 namespace App\SlashCommands;
 
-use App\Discord\Submissions\SubmissionMessage;
 use App\Enums\Discord\KnownRole;
 use App\Enums\SubmissionStatus;
 use App\Game\Exceptions\InvalidSubmissionStatus;
@@ -19,7 +18,6 @@ use Discord\Builders\MessageBuilder;
 use Discord\Helpers\Collection;
 use Discord\Parts\Channel\Message\Attachment;
 use Discord\Parts\Channel\Message\Component;
-use Discord\Parts\Channel\Thread\Thread;
 use Discord\Parts\Interactions\Interaction;
 use Discord\Parts\User\Member;
 use Illuminate\Database\Eloquent\Builder;
@@ -197,77 +195,44 @@ class SubmitDropCommand extends SlashCommand {
             return;
         }
 
-        $coordinator = $this->coordinator();
+        $interaction->acknowledge()->then(
+            function () use ($interaction, $submission, $admin, $status, $submissionId) {
+                $coordinator = $this->coordinator();
 
-        try {
-            if ($status === SubmissionStatus::Approved) {
-                $result = $coordinator->approveSubmission($submission, $admin);
-                $submission = $result->submission;
-            } else {
-                $submission = $coordinator->rejectSubmission($submission, $admin);
-            }
-        } catch (InvalidSubmissionStatus) {
-            $this->ephemeral($interaction, 'This submission has already been reviewed.');
+                try {
+                    if ($status === SubmissionStatus::Approved) {
+                        $coordinator->approveSubmission($submission, $admin);
+                    } else {
+                        $coordinator->rejectSubmission($submission, $admin);
+                    }
+                } catch (InvalidSubmissionStatus) {
+                    return $this->ephemeralFollowUp($interaction, 'This submission has already been reviewed.');
+                } catch (TerritoryAlreadyHeld) {
+                    return $this->ephemeralFollowUp(
+                        $interaction,
+                        'This territory is already held by the submitter\'s team. The submission was left pending.',
+                    );
+                } catch (Throwable $error) {
+                    $this->logger()->error("Failed to review submission #{$submissionId}: {$error->getMessage()}");
 
-            return;
-        } catch (TerritoryAlreadyHeld) {
-            $this->ephemeral(
-                $interaction,
-                'This territory is already held by the submitter\'s team. The submission was left pending.',
-            );
-
-            return;
-        } catch (Throwable $error) {
-            $this->logger()->error("Failed to review submission #{$submissionId}: {$error->getMessage()}");
-            $this->ephemeral($interaction, 'Failed to review this submission. Please try again.');
-
-            return;
-        }
-
-        $updatedContent = SubmissionMessage::body($submission);
-        $builder = MessageBuilder::new()
-            ->setContent($updatedContent);
-
-        $interaction->updateMessage($builder)->then(
-            function () use ($interaction, $submission, $status) {
-                $this->finalizeReviewedThread($interaction, $submission);
-
-                $label = $status === SubmissionStatus::Approved ? 'Approved' : 'Rejected';
-
-                return $interaction->sendFollowUpMessage(
-                    MessageBuilder::new()->setContent("{$label} submission #{$submission->id}."),
-                    ephemeral: true,
-                );
+                    return $this->ephemeralFollowUp(
+                        $interaction,
+                        'Failed to review this submission. Please try again.',
+                    );
+                }
             },
-            function ($error) {
+            function ($error) use ($submissionId) {
                 $reason = $error instanceof Throwable ? $error->getMessage() : (string) $error;
-                $this->logger()->error("Failed to update submission review message: {$reason}");
+                $this->logger()->error("Failed to acknowledge review for submission #{$submissionId}: {$reason}");
             },
         );
     }
 
-    private function finalizeReviewedThread(Interaction $interaction, Submission $submission): void {
-        $channel = $interaction->channel;
-        $title = SubmissionMessage::threadTitle($submission);
-
-        if (! $channel instanceof Thread) {
-            $this->logger()->warning("Channel for submission #{$submission->id} was not a thread");
-
-            return;
-        }
-
-        $channel->rename($title)->then(
-            fn () => $channel->archive(),
-            function ($error) use ($channel, $submission) {
-                $reason = $error instanceof Throwable ? $error->getMessage() : (string) $error;
-                $this->logger()->error("Failed to rename submission #{$submission->id} thread: {$reason}");
-
-                return $channel->archive();
-            },
-        )->then(null, function ($error) use ($submission) {
-            $reason = $error instanceof Throwable ? $error->getMessage() : (string) $error;
-            $this->logger()->error("Failed to close submission #{$submission->id} thread: {$reason}");
-        });
+    private function ephemeralFollowUp(Interaction $interaction, string $content): PromiseInterface {
+        return $interaction->sendFollowUpMessage(
+            MessageBuilder::new()->setContent($content),
+            ephemeral: true,
+        );
     }
 
     private function ephemeral(Interaction $interaction, string $content): PromiseInterface {
