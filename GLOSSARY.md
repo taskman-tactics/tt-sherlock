@@ -16,9 +16,21 @@ _Avoid_: region channel, drop channel
 A Territory's defensive strength. Spoken as Defence; stored as hitpoints (`base_hitpoints`, `current_hitpoints`, `max_hitpoints`).
 _Avoid_: HP, health (in domain talk)
 
+**Team**:
+A competing faction of Players that can own Territories and accumulate Points.
+_Avoid_: faction, side, guild (when meaning the contest competitor)
+
 **Capture**:
-A Team taking ownership of a Territory when an Attack beats its current Defence outright, or when a failed Attack's Defence chip still reduces current Defence to zero.
+A Team taking ownership of a Territory when an Attack beats its current Defence outright, or when a failed Attack's Defence chip still reduces current Defence to zero. Each Capture is also a recorded occurrence for that Team and Territory.
 _Avoid_: claim territory, conquer (unless casual speech)
+
+**Capture number**:
+The 1-based count of times a given Team has Captured a given Territory over the contest, including the Capture just completed.
+_Avoid_: capture count, times captured (when meaning this ordinal)
+
+**Points**:
+A Team's contest score. Increased by awards such as Capture awards.
+_Avoid_: score, XP, credits
 
 **Attack**:
 The combat resolution of an approved Submission against a Territory's Defence, using the Task's attack roll plus any Modifier rolls on that Submission.

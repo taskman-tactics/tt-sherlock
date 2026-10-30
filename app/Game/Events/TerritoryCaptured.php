@@ -22,5 +22,6 @@ class TerritoryCaptured implements ShouldDispatchAfterCommit {
         public Submission $submission,
         public AttackSimulation $attack,
         public int $defenceBefore,
+        public int $pointsAwarded,
     ) {}
 }

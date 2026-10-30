@@ -87,4 +87,11 @@ class Team extends Model {
     public function heldTerritories(): HasMany {
         return $this->hasMany(Territory::class, 'captured_by_team_id');
     }
+
+    /**
+     * @return HasMany<Capture, $this>
+     */
+    public function captures(): HasMany {
+        return $this->hasMany(Capture::class);
+    }
 }

@@ -20,6 +20,7 @@ class GameEventFactory extends Factory {
                 'App\\Game\\Events\\SubmissionRejected',
                 'App\\Game\\Events\\AttackFailed',
                 'App\\Game\\Events\\TerritoryCaptured',
+                'App\\Game\\Events\\PointsAwarded',
             ]),
             'payload' => [
                 'example' => true,

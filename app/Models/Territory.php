@@ -57,6 +57,13 @@ class Territory extends Model {
     }
 
     /**
+     * @return HasMany<Capture, $this>
+     */
+    public function captures(): HasMany {
+        return $this->hasMany(Capture::class);
+    }
+
+    /**
      * Territories that share a border with this one.
      *
      * Adjacency is stored in both directions so either side can query

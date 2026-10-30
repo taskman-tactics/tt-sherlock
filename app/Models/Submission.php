@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Submission extends Model {
     /** @use HasFactory<SubmissionFactory> */
@@ -56,5 +57,12 @@ class Submission extends Model {
      */
     public function modifiers(): BelongsToMany {
         return $this->belongsToMany(Modifier::class)->withTimestamps();
+    }
+
+    /**
+     * @return HasOne<Capture, $this>
+     */
+    public function capture(): HasOne {
+        return $this->hasOne(Capture::class);
     }
 }

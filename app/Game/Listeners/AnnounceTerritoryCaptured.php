@@ -20,6 +20,7 @@ class AnnounceTerritoryCaptured extends AnnounceCombatOutcome {
             CombatOutcomeMessage::territoryCapturedTerritoryChannel(
                 $event->team->discord_role_id,
                 $event->territory->name,
+                $event->pointsAwarded,
             ),
         );
     }

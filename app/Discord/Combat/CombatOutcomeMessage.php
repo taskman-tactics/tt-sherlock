@@ -41,7 +41,8 @@ class CombatOutcomeMessage {
     public static function territoryCapturedTerritoryChannel(
         string $teamRoleId,
         string $territoryName,
+        int $pointsAwarded,
     ): string {
-        return "<@&{$teamRoleId}> has captured {$territoryName}! (+5 points)";
+        return "<@&{$teamRoleId}> has captured {$territoryName}! (+{$pointsAwarded} points)";
     }
 }

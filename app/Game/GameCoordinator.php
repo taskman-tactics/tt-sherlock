@@ -2,11 +2,13 @@
 
 namespace App\Game;
 
+use App\Enums\PointsAwardReason;
 use App\Enums\SubmissionStatus;
 use App\Enums\TaskStrategy;
 use App\Game\Combat\AttackSimulation;
 use App\Game\Combat\AttackSimulator;
 use App\Game\Events\AttackFailed;
+use App\Game\Events\PointsAwarded;
 use App\Game\Events\SubmissionApproved;
 use App\Game\Events\SubmissionCreated;
 use App\Game\Events\SubmissionRejected;
@@ -14,6 +16,7 @@ use App\Game\Events\TerritoryCaptured;
 use App\Game\Exceptions\InvalidSubmissionStatus;
 use App\Game\Exceptions\TerritoryAlreadyHeld;
 use App\Models\Admin;
+use App\Models\Capture;
 use App\Models\Player;
 use App\Models\Submission;
 use App\Models\Task;
@@ -128,12 +131,20 @@ class GameCoordinator {
             $lockedSubmission->task->activity->setRelation('territory', $lockedTerritory);
 
             if ($captured) {
+                $pointsAwarded = $this->awardPointsForCapturingTerritory(
+                    $team,
+                    $lockedTerritory,
+                    $lockedSubmission,
+                );
+                $team->refresh();
+
                 event(new TerritoryCaptured(
                     territory: $lockedTerritory,
                     team: $team,
                     submission: $lockedSubmission,
                     attack: $attack,
                     defenceBefore: $defenceBefore,
+                    pointsAwarded: $pointsAwarded,
                 ));
             } else {
                 event(new AttackFailed(
@@ -189,6 +200,45 @@ class GameCoordinator {
                 'modifiers',
             ]) ?? $lockedSubmission;
         });
+    }
+
+    public function awardPointsForCapturingTerritory(
+        Team $team,
+        Territory $territory,
+        Submission $submission,
+    ): int {
+        /** @var Team $lockedTeam */
+        $lockedTeam = Team::query()
+            ->lockForUpdate()
+            ->findOrFail($team->id);
+
+        $priorCaptures = Capture::query()
+            ->where('team_id', $lockedTeam->id)
+            ->where('territory_id', $territory->id)
+            ->count();
+
+        $captureNumber = $priorCaptures + 1;
+        $points = max(1, 6 - $captureNumber);
+
+        Capture::query()->create([
+            'team_id' => $lockedTeam->id,
+            'territory_id' => $territory->id,
+            'submission_id' => $submission->id,
+            'points_awarded' => $points,
+        ]);
+
+        $lockedTeam->increment('points', $points);
+        $lockedTeam->refresh();
+
+        event(new PointsAwarded(
+            team: $lockedTeam,
+            points: $points,
+            territory: $territory,
+            captureNumber: $captureNumber,
+            reason: PointsAwardReason::TerritoryCaptured,
+        ));
+
+        return $points;
     }
 
     private function ensurePending(Submission $submission): void {

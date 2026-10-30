@@ -143,3 +143,9 @@ Action: pending
 Source: incident
 Finding: `mklink /J vendor ../tt-sherlock/vendor` made Composer’s `$baseDir` resolve to the main checkout (`dirname(real vendor path)`), so PSR-4 `App\` loaded classes from the wrong tree and new worktree models were “not found.”
 Why structural: Composer autoload paths are relative to the vendor directory’s parent; a junction/symlink to another checkout’s vendor steals that parent. Run `composer install` (and copy `.env`) in each worktree instead.
+
+### 2026-10-30 — Schema/Filament live in tt-admin; dual-commit with tt-sherlock
+Action: pending
+Source: feedback
+Finding: Shared DB schema, Eloquent models (source of truth), and Filament resources are owned by `tt-admin`. `tt-sherlock` ports models (and implements bot behavior) but not migrations/Filament. A feature that adds tables must land commits in both repos when shipping.
+Why structural: Split admin/bot repos sharing one database means every schema change is a two-repo change unless explicitly bot-only.
