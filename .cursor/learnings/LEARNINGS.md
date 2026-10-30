@@ -131,3 +131,9 @@ Action: pending
 Source: grill / design session (CloseThreadOnSubmissionReviewed)
 Finding: `ShouldDispatchAfterCommit` Game Event listeners that touch Discord run (and start HTTP) before `GameCoordinator` returns to the slash/button handler. Acknowledging the interaction only after the domain call can blow Discord’s ~3s window. Ack/defer first, then call the coordinator; use ephemeral follow-ups for domain errors.
 Why structural: Any Discord component/modal path that triggers after-commit Discord side-effect listeners must acknowledge before the domain call.
+
+### 2026-10-29 — Game Event order does not serialize DiscordPHP promises
+Action: pending
+Source: grill / design session (AttackFailed / TerritoryCaptured announcements)
+Finding: Reordering `event()` so combat announcements fire before `SubmissionApproved` only orders when listener `handle()` starts. Existing Discord listeners return after kicking off React promises (`sendMessage`, `archive`), so archive can still race ahead of combat posts.
+Why structural: Do not treat Laravel Game Event dispatch order as a happens-before guarantee for Discord side effects unless promises are explicitly chained (or work is otherwise synchronized).

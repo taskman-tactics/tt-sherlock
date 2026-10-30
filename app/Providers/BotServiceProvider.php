@@ -2,9 +2,13 @@
 
 namespace App\Providers;
 
+use App\Game\Events\AttackFailed;
 use App\Game\Events\SubmissionApproved;
 use App\Game\Events\SubmissionCreated;
 use App\Game\Events\SubmissionRejected;
+use App\Game\Events\TerritoryCaptured;
+use App\Game\Listeners\AnnounceAttackFailed;
+use App\Game\Listeners\AnnounceTerritoryCaptured;
 use App\Game\Listeners\CloseThreadOnSubmissionReviewed;
 use App\Game\Listeners\CreateThreadOnSubmissionCreated;
 use App\Game\Listeners\LogGameEvent;
@@ -46,6 +50,8 @@ class BotServiceProvider extends LaracordServiceProvider {
 
         Event::listen('App\Game\Events\*', LogGameEvent::class);
         Event::listen(SubmissionCreated::class, CreateThreadOnSubmissionCreated::class);
+        Event::listen(AttackFailed::class, AnnounceAttackFailed::class);
+        Event::listen(TerritoryCaptured::class, AnnounceTerritoryCaptured::class);
         Event::listen(
             [SubmissionApproved::class, SubmissionRejected::class],
             CloseThreadOnSubmissionReviewed::class,

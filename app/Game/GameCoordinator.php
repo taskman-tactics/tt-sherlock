@@ -127,8 +127,6 @@ class GameCoordinator {
             $lockedSubmission->setRelation('approvedBy', $admin);
             $lockedSubmission->task->activity->setRelation('territory', $lockedTerritory);
 
-            event(new SubmissionApproved($lockedSubmission, $admin, $attack));
-
             if ($captured) {
                 event(new TerritoryCaptured(
                     territory: $lockedTerritory,
@@ -147,6 +145,8 @@ class GameCoordinator {
                     defenceAfter: $defenceAfter,
                 ));
             }
+
+            event(new SubmissionApproved($lockedSubmission, $admin, $attack));
 
             return new ApproveSubmissionResult(
                 submission: $lockedSubmission->fresh([
