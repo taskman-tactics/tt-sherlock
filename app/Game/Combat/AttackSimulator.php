@@ -4,15 +4,15 @@ namespace App\Game\Combat;
 
 use App\Models\Modifier;
 use App\Models\Task;
-use App\Support\Rollful\RollfulClient;
-use App\Support\Rollful\RollfulResult;
-use App\Support\Rollful\RollMinimum;
+use App\OpenDice\DiceRoller;
+use App\OpenDice\RollMinimum;
+use App\OpenDice\RollResult;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
 class AttackSimulator {
     public function __construct(
-        private readonly RollfulClient $rollful,
+        private readonly DiceRoller $dice,
     ) {}
 
     /**
@@ -47,7 +47,7 @@ class AttackSimulator {
             ),
         ];
 
-        $results = $this->rollful->rollBatch($requests);
+        $results = $this->dice->rollBatch($requests);
         $main = $this->toSimulatedRoll($results[0]);
 
         $simulatedModifiers = [];
@@ -75,7 +75,7 @@ class AttackSimulator {
         );
     }
 
-    private function toSimulatedRoll(RollfulResult $result): SimulatedRoll {
+    private function toSimulatedRoll(RollResult $result): SimulatedRoll {
         return new SimulatedRoll(
             formula: $result->formula,
             actual: $result->total,

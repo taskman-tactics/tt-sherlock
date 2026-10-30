@@ -1,16 +1,18 @@
 <?php
 
-namespace App\Support\Rollful;
+// SPDX-License-Identifier: MIT
+// Contest helper (not part of upstream OpenDice). Port of tt-tooling rollDiceMin.
+
+namespace App\OpenDice;
 
 /**
- * Structural minimum for a Rollful/OpenDice result.
+ * Structural minimum for an OpenDice result.
  *
- * Port of tt-tooling `rollDiceMin` / `rollGroupMin` in `dice.mts`:
- * per group, min face is 1 (positive sign) or -sides (negative sign),
+ * Per group, min face is 1 (positive sign) or -sides (negative sign),
  * times kept count times multiplier, plus the flat formula modifier.
  */
 final class RollMinimum {
-    public static function fromResult(RollfulResult $result): int {
+    public static function fromResult(RollResult $result): int {
         $minimum = $result->modifier;
 
         foreach ($result->dice as $group) {
