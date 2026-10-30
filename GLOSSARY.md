@@ -45,7 +45,7 @@ A staff reviewer synced from the Discord Admin role, identified by Discord user 
 _Avoid_: moderator, reviewer (unless speaking generically)
 
 **Review**:
-An Admin’s approve or reject action on a pending Submission. Both outcomes record who reviewed it and when.
+An approve or reject outcome on a pending Submission. Admin-driven Reviews record who reviewed it; automatic rejects after a Team Captures a Territory leave the reviewer unset. Both record when.
 _Avoid_: audit, moderation pass, deny (prefer reject for the Review outcome)
 
 **Review thread**:

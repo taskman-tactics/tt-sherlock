@@ -13,6 +13,6 @@ class SubmissionRejected implements ShouldDispatchAfterCommit {
 
     public function __construct(
         public Submission $submission,
-        public Admin $admin,
+        public ?Admin $admin = null,
     ) {}
 }

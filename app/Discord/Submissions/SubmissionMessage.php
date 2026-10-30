@@ -16,6 +16,10 @@ class SubmissionMessage {
         return "https://map.taskman-tactics.win/territories/{$territory->slug}";
     }
 
+    public static function automaticallyRejectedAfterCapture(string $territoryName): string {
+        return "This submission was automatically rejected because your team just captured {$territoryName}.";
+    }
+
     public static function statusLine(Submission $submission): string {
         $emoji = $submission->status->getEmoji();
         $label = match ($submission->status) {

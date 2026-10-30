@@ -12,9 +12,6 @@ use Illuminate\Queue\SerializesModels;
 
 /**
  * Emitted after a successful Capture.
- *
- * Future: a listener should auto-reject all pending Submissions from the
- * capturing Team for this Territory.
  */
 class TerritoryCaptured implements ShouldDispatchAfterCommit {
     use Dispatchable, SerializesModels;

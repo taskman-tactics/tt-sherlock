@@ -164,7 +164,7 @@ class GameCoordinator {
         });
     }
 
-    public function rejectSubmission(Submission $submission, Admin $admin): Submission {
+    public function rejectSubmission(Submission $submission, ?Admin $admin = null): Submission {
         return DB::transaction(function () use ($submission, $admin): Submission {
             /** @var Submission $lockedSubmission */
             $lockedSubmission = Submission::query()
@@ -174,7 +174,7 @@ class GameCoordinator {
             $this->ensurePending($lockedSubmission);
 
             $lockedSubmission->status = SubmissionStatus::Rejected;
-            $lockedSubmission->approved_by = $admin->id;
+            $lockedSubmission->approved_by = $admin?->id;
             $lockedSubmission->approved_at = now();
             $lockedSubmission->save();
 
