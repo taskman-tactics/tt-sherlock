@@ -16,6 +16,14 @@ _Avoid_: zone, area, tile, region (when meaning a single Territory)
 A Discord text channel that belongs to exactly one Territory via that Territory's `discord_channel_id`. Territory-scoped slash commands (such as Contestant `/submit`) may only run here. A kind of Guarded channel.
 _Avoid_: region channel, drop channel
 
+**Territory channel visibility**:
+Whether a Team's Discord role may View a Territory channel. A Team has visibility when it holds that Territory, holds any Territory adjacent to it, or has at least one pending Submission for a Task in that Territory.
+_Avoid_: channel access, channel permissions (when meaning this eligibility), see the channel
+
+**Territory channel visibility grace**:
+A short keep-alive after a Team still has Territory channel visibility on Discord but no longer meets any visibility criterion. Distinct from a Territory's post-Capture Reinforcement arrival window.
+_Avoid_: grace period, reinforcement grace (when meaning channel View keep-alive)
+
 **Tasker submissions channel**:
 A Discord text channel that belongs to exactly one Team via that Team's `tasker_submissions_discord_channel_id`. Taskers use `/submit` here to create Tasker Submissions. A kind of Guarded channel.
 _Avoid_: territory channel, team channel, bank screenshots channel (when meaning this specific channel)

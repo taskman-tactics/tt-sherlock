@@ -3,13 +3,16 @@
 namespace App\Tasks;
 
 use App\Enums\Discord\KnownServer;
+use App\Enums\SubmissionStatus;
 use App\Models\Region;
+use App\Models\Submission;
 use App\Models\Team;
 use App\Models\Territory;
 use Discord\Parts\Channel\Channel;
 use Discord\Parts\Channel\Overwrite;
 use Discord\Parts\Guild\Guild;
 use Discord\Parts\Guild\Role;
+use Illuminate\Support\Facades\Cache;
 use Laracord\Tasks\Task;
 use React\Promise\PromiseInterface;
 use Throwable;
@@ -63,18 +66,21 @@ class DiscordStructureSyncTask extends Task {
         }
 
         $teamChannelAccess = $this->buildTeamChannelAccess();
-        $territoryChannelIds = Territory::query()
+        $territoryIdByChannelId = Territory::query()
             ->whereNotNull('discord_channel_id')
-            ->pluck('discord_channel_id')
+            ->pluck('id', 'discord_channel_id')
             ->all();
+        $territoryChannelIds = array_keys($territoryIdByChannelId);
 
         $permissionsSynced = 0;
-        foreach ($teamChannelAccess as $discordRoleId => $channelIds) {
+        foreach ($teamChannelAccess as $discordRoleId => $access) {
             yield $this->syncTeamChannelPermissions(
                 $guild,
                 $discordRoleId,
-                $channelIds,
+                $access['team_id'],
+                $access['channel_ids'],
                 $territoryChannelIds,
+                $territoryIdByChannelId,
             );
             $permissionsSynced++;
         }
@@ -88,13 +94,15 @@ class DiscordStructureSyncTask extends Task {
     }
 
     /**
-     * Channel IDs each team role should be able to view: held territories plus
-     * any territory adjacent to a held one.
+     * Channel IDs each team role should be able to view: held territories,
+     * territories adjacent to a held one, or territories with a pending
+     * Submission from that Team.
      *
-     * @return array<string, list<string>> discord role id => discord channel ids
+     * @return array<string, array{team_id: int, channel_ids: list<string>}>
      */
     private function buildTeamChannelAccess(): array {
         $access = [];
+        $pendingChannelIdsByTeamId = $this->pendingSubmissionChannelIdsByTeamId();
 
         $teams = Team::query()
             ->with([
@@ -118,28 +126,70 @@ class DiscordStructureSyncTask extends Task {
                 }
             }
 
-            $access[$team->discord_role_id] = array_keys($channelIds);
+            foreach ($pendingChannelIdsByTeamId[(int) $team->id] ?? [] as $channelId => $_) {
+                $channelIds[$channelId] = true;
+            }
+
+            $access[$team->discord_role_id] = [
+                'team_id' => (int) $team->id,
+                'channel_ids' => array_keys($channelIds),
+            ];
         }
 
         return $access;
     }
 
     /**
+     * @return array<int, array<string, true>> team id => discord channel id => true
+     */
+    private function pendingSubmissionChannelIdsByTeamId(): array {
+        $byTeam = [];
+
+        $submissions = Submission::query()
+            ->where('status', SubmissionStatus::Pending)
+            ->with([
+                'submittedBy:id,team_id',
+                'task:id,activity_id',
+                'task.activity:id,territory_id',
+                'task.activity.territory:id,discord_channel_id',
+            ])
+            ->get();
+
+        foreach ($submissions as $submission) {
+            $teamId = $submission->submittedBy?->team_id;
+            $channelId = $submission->task?->activity?->territory?->discord_channel_id;
+
+            if ($teamId === null || ! filled($channelId)) {
+                continue;
+            }
+
+            $byTeam[(int) $teamId][$channelId] = true;
+        }
+
+        return $byTeam;
+    }
+
+    /**
      * @param  list<string>  $allowedChannelIds
      * @param  list<string>  $territoryChannelIds
+     * @param  array<string, int>  $territoryIdByChannelId
      */
     private function syncTeamChannelPermissions(
         Guild $guild,
         string $discordRoleId,
+        int $teamId,
         array $allowedChannelIds,
         array $territoryChannelIds,
+        array $territoryIdByChannelId,
     ): PromiseInterface {
         return promiseFromGenerator(
             $this->doSyncTeamChannelPermissions(
                 $guild,
                 $discordRoleId,
+                $teamId,
                 $allowedChannelIds,
                 $territoryChannelIds,
+                $territoryIdByChannelId,
             )
         )->then(
             fn () => null,
@@ -157,13 +207,16 @@ class DiscordStructureSyncTask extends Task {
     /**
      * @param  list<string>  $allowedChannelIds
      * @param  list<string>  $territoryChannelIds
+     * @param  array<string, int>  $territoryIdByChannelId
      * @return \Generator<int, PromiseInterface, mixed, void>
      */
     private function doSyncTeamChannelPermissions(
         Guild $guild,
         string $discordRoleId,
+        int $teamId,
         array $allowedChannelIds,
         array $territoryChannelIds,
+        array $territoryIdByChannelId,
     ): \Generator {
         $role = $guild->roles->get('id', $discordRoleId);
         if (! $role instanceof Role) {
@@ -184,10 +237,21 @@ class DiscordStructureSyncTask extends Task {
                 continue;
             }
 
+            $territoryId = $territoryIdByChannelId[$channelId] ?? null;
+            if ($territoryId === null) {
+                continue;
+            }
+
             if (isset($allowed[$channelId])) {
+                $this->clearVisibilityGrace($teamId, (int) $territoryId);
                 yield $this->grantTeamViewChannel($channel, $role);
             } else {
-                yield $this->revokeTeamViewChannel($channel, $role);
+                yield $this->revokeTeamViewChannelIfGraceExpired(
+                    $channel,
+                    $role,
+                    $teamId,
+                    (int) $territoryId,
+                );
             }
         }
     }
@@ -212,6 +276,28 @@ class DiscordStructureSyncTask extends Task {
         return $channel->setPermissions($role, ['view_channel']);
     }
 
+    private function revokeTeamViewChannelIfGraceExpired(
+        Channel $channel,
+        Role $role,
+        int $teamId,
+        int $territoryId,
+    ): PromiseInterface {
+        $existing = $channel->overwrites->get('id', $role->id);
+        if (! $existing instanceof Overwrite || ! $existing->allow->view_channel) {
+            $this->clearVisibilityGrace($teamId, $territoryId);
+
+            return resolve(null);
+        }
+
+        if (! $this->visibilityGraceHasExpired($teamId, $territoryId)) {
+            return resolve(null);
+        }
+
+        $this->clearVisibilityGrace($teamId, $territoryId);
+
+        return $this->revokeTeamViewChannel($channel, $role);
+    }
+
     private function revokeTeamViewChannel(Channel $channel, Role $role): PromiseInterface {
         $existing = $channel->overwrites->get('id', $role->id);
         if (! $existing instanceof Overwrite || ! $existing->allow->view_channel) {
@@ -225,6 +311,46 @@ class DiscordStructureSyncTask extends Task {
         }
 
         return $channel->setOverwrite($role, $existing);
+    }
+
+    private function visibilityGraceHasExpired(int $teamId, int $territoryId): bool {
+        $key = $this->visibilityGraceCacheKey($teamId, $territoryId);
+        $graceUntil = Cache::get($key);
+
+        if ($graceUntil === null) {
+            $graceMinutes = $this->visibilityGraceMinutes();
+            Cache::put(
+                $key,
+                now()->addMinutes($graceMinutes)->getTimestamp(),
+                now()->addMinutes($this->visibilityGraceCacheTtlMinutes()),
+            );
+
+            return false;
+        }
+
+        return now()->getTimestamp() >= (int) $graceUntil;
+    }
+
+    private function clearVisibilityGrace(int $teamId, int $territoryId): void {
+        Cache::forget($this->visibilityGraceCacheKey($teamId, $territoryId));
+    }
+
+    private function visibilityGraceCacheKey(int $teamId, int $territoryId): string {
+        return "territory_channel_visibility_grace:{$teamId}:{$territoryId}";
+    }
+
+    private function visibilityGraceMinutes(): int {
+        return (int) config('taskman-tactics.territory_channel_visibility_grace_minutes', 15);
+    }
+
+    private function visibilityGraceCacheTtlMinutes(): int {
+        $graceMinutes = $this->visibilityGraceMinutes();
+        $ttlMinutes = (int) config(
+            'taskman-tactics.territory_channel_visibility_grace_cache_ttl_minutes',
+            30,
+        );
+
+        return max($ttlMinutes, 2 * $graceMinutes);
     }
 
     private function overwriteIsEmpty(Overwrite $overwrite): bool {

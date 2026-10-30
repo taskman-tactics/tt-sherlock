@@ -22,6 +22,28 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Territory Channel Visibility Grace
+    |--------------------------------------------------------------------------
+    |
+    | After a Team no longer meets Territory channel visibility criteria but
+    | still has View on Discord, keep View until this many minutes have passed.
+    | The grace cache entry TTL must be at least double the grace window
+    | (enforced at read time).
+    |
+    */
+
+    'territory_channel_visibility_grace_minutes' => (int) env(
+        'TERRITORY_CHANNEL_VISIBILITY_GRACE_MINUTES',
+        15,
+    ),
+
+    'territory_channel_visibility_grace_cache_ttl_minutes' => (int) env(
+        'TERRITORY_CHANNEL_VISIBILITY_GRACE_CACHE_TTL_MINUTES',
+        30,
+    ),
+
+    /*
+    |--------------------------------------------------------------------------
     | Default Server
     |--------------------------------------------------------------------------
     |
