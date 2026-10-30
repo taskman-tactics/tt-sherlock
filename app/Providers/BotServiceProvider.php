@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Game\Events\SubmissionCreated;
+use App\Game\Listeners\CreatedThreadOnSubmissionCreated;
 use App\Game\Listeners\LogGameEvent;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -40,5 +42,6 @@ class BotServiceProvider extends LaracordServiceProvider {
         Model::unguard();
 
         Event::listen('App\Game\Events\*', LogGameEvent::class);
+        Event::listen(SubmissionCreated::class, CreatedThreadOnSubmissionCreated::class);
     }
 }

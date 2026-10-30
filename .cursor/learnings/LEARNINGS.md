@@ -113,3 +113,9 @@ Action: applied
 Source: feedback
 Finding: `App\Events` is reserved for Laracord Discord event listeners. Domain “Game Events” (`SubmissionApproved`, `TerritoryCaptured`, …) belong under `App\Game\Events`.
 Why structural: Sharing a namespace with framework-discovered listeners is the wrong convention even if discovery filters by base class — keep Game Events with the game module. Recorded as always-applied rule `.cursor/rules/game-events-namespace.mdc`.
+
+### 2026-10-29 — Laracord button routes need command routePrefix outside commands
+Action: pending
+Source: incident
+Finding: Moving submission thread/message creation out of `SubmitDropCommand` into a Game listener broke Approve/Deny unless `message()->routePrefix('submit')` was set. `AbstractCommand::message()` sets the prefix automatically; `HasLaracord::message()` does not, so `route: 'approve:…'` becomes a bare custom_id that never matches registered `submit@approve:{id}` interactions.
+Why structural: Any Laracord interaction button built outside the owning command must explicitly `routePrefix()` that command’s name.

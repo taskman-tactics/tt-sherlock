@@ -8,12 +8,15 @@ use App\Game\Combat\AttackSimulation;
 use App\Game\Combat\AttackSimulator;
 use App\Game\Events\AttackFailed;
 use App\Game\Events\SubmissionApproved;
+use App\Game\Events\SubmissionCreated;
 use App\Game\Events\SubmissionRejected;
 use App\Game\Events\TerritoryCaptured;
 use App\Game\Exceptions\InvalidSubmissionStatus;
 use App\Game\Exceptions\TerritoryAlreadyHeld;
 use App\Models\Admin;
+use App\Models\Player;
 use App\Models\Submission;
+use App\Models\Task;
 use App\Models\Team;
 use App\Models\Territory;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +25,45 @@ class GameCoordinator {
     public function __construct(
         private readonly AttackSimulator $attackSimulator,
     ) {}
+
+    public function createSubmission(
+        Player $player,
+        Task $task,
+        string $screenshotUrl,
+        ?string $notes = null,
+    ): Submission {
+        $player->loadMissing('team');
+        $task->loadMissing('activity.territory');
+
+        $territory = $task->activity->territory;
+        $team = $player->team;
+
+        if (
+            $team !== null
+            && $territory->captured_by_team_id !== null
+            && (int) $territory->captured_by_team_id === (int) $team->id
+        ) {
+            throw new TerritoryAlreadyHeld(null, $territory, $team);
+        }
+
+        $submission = new Submission([
+            'status' => SubmissionStatus::Pending,
+            'discord_thread_id' => null,
+            'task_id' => $task->id,
+            'submitted_by' => $player->id,
+            'notes' => $notes,
+            'screenshot_url' => $screenshotUrl,
+        ]);
+
+        $submission->setRelation('task', $task);
+        $submission->setRelation('submittedBy', $player);
+        $submission->setRelation('modifiers', collect());
+        $submission->save();
+
+        event(new SubmissionCreated($submission));
+
+        return $submission;
+    }
 
     public function approveSubmission(Submission $submission, Admin $admin): ApproveSubmissionResult {
         $submission->loadMissing([
@@ -42,7 +84,9 @@ class GameCoordinator {
         return DB::transaction(function () use ($submission, $admin, $attack, $team): ApproveSubmissionResult {
             /** @var Submission $lockedSubmission */
             $lockedSubmission = Submission::query()
-                ->with(['task.activity.territory', 'modifiers', 'submittedBy.team', 'approvedBy'])
+                ->with([
+                    'task.activity.territory', 'modifiers', 'submittedBy.team', 'approvedBy',
+                ])
                 ->lockForUpdate()
                 ->findOrFail($submission->id);
 
@@ -153,7 +197,7 @@ class GameCoordinator {
         }
     }
 
-    private function ensureNotHeldByTeam(Submission $submission, Territory $territory, Team $team): void {
+    private function ensureNotHeldByTeam(?Submission $submission, Territory $territory, Team $team): void {
         if ((int) $territory->captured_by_team_id === (int) $team->id) {
             throw new TerritoryAlreadyHeld($submission, $territory, $team);
         }

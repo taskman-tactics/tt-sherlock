@@ -23,6 +23,8 @@ class SubmissionFactory extends Factory {
             'task_id' => Task::factory(),
             'submitted_by' => null,
             'discord_thread_id' => fake()->optional()->numerify('##################'),
+            'notes' => fake()->optional()->sentence(),
+            'screenshot_url' => fake()->optional()->url(),
             'approved_at' => null,
             'approved_by' => null,
         ];
@@ -51,6 +53,13 @@ class SubmissionFactory extends Factory {
             'status' => SubmissionStatus::Rejected,
             'approved_at' => now(),
             'approved_by' => $admin?->id ?? Admin::factory(),
+        ]);
+    }
+
+    public function failed(): static {
+        return $this->state(fn (array $attributes): array => [
+            'status' => SubmissionStatus::Failed,
+            'discord_thread_id' => null,
         ]);
     }
 }

@@ -9,12 +9,16 @@ use RuntimeException;
 
 class TerritoryAlreadyHeld extends RuntimeException {
     public function __construct(
-        public readonly Submission $submission,
+        public readonly ?Submission $submission,
         public readonly Territory $territory,
         public readonly Team $team,
     ) {
+        $context = $this->submission !== null
+            ? "; submission #{$this->submission->id} cannot be approved."
+            : '; cannot create submission.';
+
         parent::__construct(
-            "Territory #{$territory->id} is already held by team #{$team->id}; submission #{$submission->id} cannot be approved.",
+            "Territory #{$territory->id} is already held by team #{$team->id}{$context}",
         );
     }
 }

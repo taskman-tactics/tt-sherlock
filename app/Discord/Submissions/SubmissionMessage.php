@@ -22,9 +22,13 @@ class SubmissionMessage {
             SubmissionStatus::Pending => 'Pending',
             SubmissionStatus::Approved => 'Approved',
             SubmissionStatus::Rejected => 'Rejected',
+            SubmissionStatus::Failed => 'Failed',
         };
 
-        if ($submission->status === SubmissionStatus::Pending) {
+        if (
+            $submission->status === SubmissionStatus::Pending
+            || $submission->status === SubmissionStatus::Failed
+        ) {
             return "**Status:** {$emoji} {$label}";
         }
 
@@ -34,10 +38,7 @@ class SubmissionMessage {
         return "**Status:** {$emoji} {$label}{$reviewer}";
     }
 
-    /**
-     * @param  ?string  $notes  Thread-only notes from the submit modal; omitted when blank.
-     */
-    public static function body(Submission $submission, ?string $notes = null): string {
+    public static function body(Submission $submission): string {
         $submission->loadMissing([
             'task.activity.territory',
             'submittedBy',
@@ -60,8 +61,8 @@ class SubmissionMessage {
             '**Submitted by:** '.($playerDiscordId !== null ? "<@{$playerDiscordId}>" : 'Unknown'),
         ];
 
-        if (filled($notes)) {
-            $lines[] = "**Notes:** {$notes}";
+        if (filled($submission->notes)) {
+            $lines[] = "**Notes:** {$submission->notes}";
         }
 
         if ($submission->modifiers->isNotEmpty()) {

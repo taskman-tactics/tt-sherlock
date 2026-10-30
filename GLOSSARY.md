@@ -33,7 +33,7 @@ A player's claim that they completed a Task in a Territory their Team does not c
 _Avoid_: drop, submit drop, claim
 
 **Submission status**:
-One of pending, approved, or rejected. Pending means awaiting Admin review; approved and rejected are terminal review outcomes.
+One of pending, approved, rejected, or failed. Pending means awaiting Admin review; approved and rejected are terminal review outcomes; failed means Discord review-thread setup did not succeed and the Submission is not reviewable.
 _Avoid_: denied (prefer rejected for the status itself)
 
 **Player**:
@@ -49,6 +49,6 @@ An Admin’s approve or reject action on a pending Submission. Both outcomes rec
 _Avoid_: audit, moderation pass, deny (prefer reject for the Review outcome)
 
 **Game Event**:
-A domain notification that something happened in game resolution (submission review, Capture, failed Attack). Distinct from Discord gateway listeners.
+A domain notification that something happened in the game (submission creation, submission review, Capture, failed Attack). Distinct from Discord gateway listeners.
 _Avoid_: Discord event, Laracord event (when meaning game resolution)
 
