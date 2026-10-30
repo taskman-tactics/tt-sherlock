@@ -59,7 +59,11 @@ trait PostsDiscordAnnouncements {
         );
     }
 
-    protected function postToTerritoryChannel(Territory $territory, string $body): void {
+    protected function postToTerritoryChannel(
+        Territory $territory,
+        string $body,
+        ?AllowedMentions $allowedMentions = null,
+    ): void {
         $channelId = $territory->discord_channel_id;
 
         if ($channelId === null) {
@@ -81,7 +85,7 @@ trait PostsDiscordAnnouncements {
             return;
         }
 
-        $this->sendAnnouncement($channel, $body)->then(
+        $this->sendAnnouncement($channel, $body, $allowedMentions)->then(
             null,
             function ($error) use ($territory) {
                 $this->logger()->error(
@@ -91,10 +95,14 @@ trait PostsDiscordAnnouncements {
         );
     }
 
-    protected function sendAnnouncement(Channel|Thread $target, string $body) {
+    protected function sendAnnouncement(
+        Channel|Thread $target,
+        string $body,
+        ?AllowedMentions $allowedMentions = null,
+    ) {
         $builder = MessageBuilder::new()
             ->setContent($body)
-            ->setAllowedMentions(AllowedMentions::none());
+            ->setAllowedMentions($allowedMentions ?? AllowedMentions::none());
 
         return $target->sendMessage($builder);
     }

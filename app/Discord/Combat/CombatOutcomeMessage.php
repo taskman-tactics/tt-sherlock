@@ -42,7 +42,12 @@ class CombatOutcomeMessage {
         string $teamRoleId,
         string $territoryName,
         int $pointsAwarded,
+        ?string $previousTeamRoleId = null,
     ): string {
-        return "<@&{$teamRoleId}> has captured {$territoryName}! (+{$pointsAwarded} points)";
+        $from = $previousTeamRoleId !== null
+            ? " from <@&{$previousTeamRoleId}>"
+            : '';
+
+        return "<@&{$teamRoleId}> has captured {$territoryName}{$from}! (+{$pointsAwarded} points)";
     }
 }

@@ -258,8 +258,14 @@ class GameCoordinator {
 
             $defenceBefore = (int) $lockedTerritory->current_hitpoints;
             $captured = $this->shouldCapture($attack, $defenceBefore, $lockedSubmission->task->strategy);
+            $previousTeam = null;
 
             if ($captured) {
+                $previousTeamId = $lockedTerritory->captured_by_team_id;
+                $previousTeam = $previousTeamId !== null
+                    ? Team::query()->find($previousTeamId)
+                    : null;
+
                 $lockedTerritory->captured_by_team_id = $team->id;
                 $lockedTerritory->captured_at = now();
                 $lockedTerritory->current_hitpoints = (int) $lockedTerritory->base_hitpoints;
@@ -299,6 +305,7 @@ class GameCoordinator {
                     attack: $attack,
                     defenceBefore: $defenceBefore,
                     pointsAwarded: $pointsAwarded,
+                    previousTeam: $previousTeam,
                 ));
             } else {
                 event(new AttackFailed(
