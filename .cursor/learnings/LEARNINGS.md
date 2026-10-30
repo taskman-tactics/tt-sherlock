@@ -119,3 +119,9 @@ Action: pending
 Source: incident
 Finding: Moving submission thread/message creation out of `SubmitDropCommand` into a Game listener broke Approve/Deny unless `message()->routePrefix('submit')` was set. `AbstractCommand::message()` sets the prefix automatically; `HasLaracord::message()` does not, so `route: 'approve:…'` becomes a bare custom_id that never matches registered `submit@approve:{id}` interactions.
 Why structural: Any Laracord interaction button built outside the owning command must explicitly `routePrefix()` that command’s name.
+
+### 2026-10-29 — Do not parallelize git commits across sibling repos
+Action: pending
+Source: incident
+Finding: Parallel Shell calls committing `tt-sherlock` and `tt-admin` raced on shared cwd; the sherlock `git add` ran against admin and failed (`GLOSSARY.md` missing) while admin still committed.
+Why structural: Git mutations that depend on working directory must be sequential (or always pass an absolute `-C`/working_directory and never assume isolation under parallel shell reuse).
