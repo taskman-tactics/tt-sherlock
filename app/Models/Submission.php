@@ -56,7 +56,9 @@ class Submission extends Model {
      * @return BelongsToMany<Modifier, $this>
      */
     public function modifiers(): BelongsToMany {
-        return $this->belongsToMany(Modifier::class)->withTimestamps();
+        return $this->belongsToMany(Modifier::class)
+            ->withPivot('id')
+            ->withTimestamps();
     }
 
     /**

@@ -12,11 +12,14 @@ use App\Game\Events\PointsAwarded;
 use App\Game\Events\SubmissionApproved;
 use App\Game\Events\SubmissionCreated;
 use App\Game\Events\SubmissionRejected;
+use App\Game\Events\SubmissionUpdated;
 use App\Game\Events\TerritoryCaptured;
 use App\Game\Exceptions\InvalidSubmissionStatus;
+use App\Game\Exceptions\ModifierAttachmentNotFound;
 use App\Game\Exceptions\TerritoryAlreadyHeld;
 use App\Models\Admin;
 use App\Models\Capture;
+use App\Models\Modifier;
 use App\Models\Player;
 use App\Models\Submission;
 use App\Models\Task;
@@ -200,6 +203,78 @@ class GameCoordinator {
                 'task.activity.territory',
                 'modifiers',
             ]) ?? $lockedSubmission;
+        });
+    }
+
+    public function addSubmissionModifier(
+        Submission $submission,
+        Modifier $modifier,
+        Admin $admin,
+    ): Submission {
+        return DB::transaction(function () use ($submission, $modifier, $admin): Submission {
+            /** @var Submission $lockedSubmission */
+            $lockedSubmission = Submission::query()
+                ->lockForUpdate()
+                ->findOrFail($submission->id);
+
+            $this->ensurePending($lockedSubmission);
+
+            $lockedSubmission->modifiers()->attach($modifier->id);
+            $lockedSubmission->unsetRelation('modifiers');
+            $lockedSubmission->load([
+                'modifiers',
+                'task.activity.territory',
+                'submittedBy',
+                'approvedBy',
+            ]);
+
+            event(new SubmissionUpdated($lockedSubmission, $modifier, $admin));
+
+            return $lockedSubmission;
+        });
+    }
+
+    public function removeSubmissionModifier(
+        Submission $submission,
+        int $attachmentId,
+        Admin $admin,
+    ): Submission {
+        return DB::transaction(function () use ($submission, $attachmentId, $admin): Submission {
+            /** @var Submission $lockedSubmission */
+            $lockedSubmission = Submission::query()
+                ->lockForUpdate()
+                ->findOrFail($submission->id);
+
+            $this->ensurePending($lockedSubmission);
+
+            $pivot = DB::table('modifier_submission')
+                ->where('id', $attachmentId)
+                ->where('submission_id', $lockedSubmission->id)
+                ->first();
+
+            if ($pivot === null) {
+                throw new ModifierAttachmentNotFound($lockedSubmission, $attachmentId);
+            }
+
+            /** @var Modifier $modifier */
+            $modifier = Modifier::query()->findOrFail($pivot->modifier_id);
+
+            DB::table('modifier_submission')
+                ->where('id', $attachmentId)
+                ->where('submission_id', $lockedSubmission->id)
+                ->delete();
+
+            $lockedSubmission->unsetRelation('modifiers');
+            $lockedSubmission->load([
+                'modifiers',
+                'task.activity.territory',
+                'submittedBy',
+                'approvedBy',
+            ]);
+
+            event(new SubmissionUpdated($lockedSubmission, $modifier, $admin));
+
+            return $lockedSubmission;
         });
     }
 

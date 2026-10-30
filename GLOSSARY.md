@@ -44,6 +44,10 @@ _Avoid_: hold points, occupancy points, tick points
 The combat resolution of an approved Submission against a Territory's Defence, using the Task's attack roll plus any Modifier rolls on that Submission.
 _Avoid_: hit, strike, damage roll (unless describing a chip to Defence)
 
+**Modifier**:
+A named bonus that can be attached to a Submission; when the Submission is approved, each attached Modifier’s additional roll is included in the Attack.
+_Avoid_: buff, bonus, perk (when meaning this entity)
+
 **Task**:
 A completable objective tied to an Activity in a Territory, with an attack roll and a strategy that shapes failed-Attack Defence reduction.
 _Avoid_: drop (the Task itself; drops are probabilistic in simulation only)

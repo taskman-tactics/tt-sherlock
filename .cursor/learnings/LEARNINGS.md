@@ -149,3 +149,21 @@ Action: pending
 Source: feedback
 Finding: Shared DB schema, Eloquent models (source of truth), and Filament resources are owned by `tt-admin`. `tt-sherlock` ports models (and implements bot behavior) but not migrations/Filament. A feature that adds tables must land commits in both repos when shipping.
 Why structural: Split admin/bot repos sharing one database means every schema change is a two-repo change unless explicitly bot-only.
+
+### 2026-10-30 — Commit every affected repo when asked to commit
+Action: applied
+Source: feedback (standing expectation)
+Finding: When a task touches multiple repositories (e.g. `tt-sherlock` + `tt-admin` for a shared-DB feature), a “commit” request means commit each affected repo — not only the workspace root. Track which repos changed during the work and include them all at commit time.
+Why structural: Multi-project work is invisible to a single `git status` in the current workspace; without an explicit habit, sibling-repo changes get left uncommitted. Recorded as always-applied rule `.cursor/rules/commit-all-affected-repos.mdc`.
+
+### 2026-10-30 — MySQL may refuse dropUnique when an FK rides that index
+Action: pending
+Source: incident (modifier_submission migration)
+Finding: Dropping `unique(modifier_id, submission_id)` failed with errno 1553 because `modifier_id`’s FK used that unique index. Drop both FKs, drop the unique, then re-add FKs with explicit `->references('id')->on('…')` (bare `constrained()` after drops inferred an empty table in this Blueprint context). MySQL DDL auto-commits per statement, so a failed mid-Blueprint leave the table partially migrated.
+Why structural: Composite unique indexes that also back FK columns need an FK dance; never assume `dropUnique` alone is enough on MySQL.
+
+### 2026-10-30 — Discord message edits clear components unless resent
+Action: pending
+Source: feedback (add-modifier Review message lost Approve/Deny)
+Finding: Editing a Review-thread message with only `setContent(...)` dropped the Approve/Deny buttons. Discord (via this edit path) does not preserve omitted components — rebuild them on every content edit (same `routePrefix('submit')` + Approve/Deny as `CreateThreadOnSubmissionCreated`).
+Why structural: Any listener that edits an interactive Discord message must explicitly re-attach components it intends to keep.

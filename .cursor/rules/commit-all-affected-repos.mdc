@@ -1,0 +1,12 @@
+---
+description: When asked to commit, commit every repository this work changed
+alwaysApply: true
+---
+
+# Commit every affected repository
+
+When the user asks to **commit**, commit **every repository this work changed**, not only the current workspace root.
+
+- Track sibling/parent repos touched during the task (e.g. `tt-admin` migrations alongside `tt-sherlock` bot code).
+- Run status/diff/log and create a commit in each affected repo (sequentially; do not parallelize git mutations across repos).
+- If unsure whether a dirty sibling repo is part of this work, ask before committing it.
