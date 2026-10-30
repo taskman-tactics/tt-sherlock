@@ -2,9 +2,11 @@
 
 namespace App\Game;
 
+use App\Enums\PlayerType;
 use App\Enums\PointsAwardReason;
 use App\Enums\SubmissionStatus;
 use App\Enums\TaskStrategy;
+use App\Enums\TaskTier;
 use App\Game\Combat\AttackSimulation;
 use App\Game\Combat\AttackSimulator;
 use App\Game\Events\AttackFailed;
@@ -13,8 +15,14 @@ use App\Game\Events\SubmissionApproved;
 use App\Game\Events\SubmissionCreated;
 use App\Game\Events\SubmissionRejected;
 use App\Game\Events\SubmissionUpdated;
+use App\Game\Events\TaskerSubmissionApproved;
+use App\Game\Events\TaskerSubmissionCreated;
+use App\Game\Events\TaskerSubmissionRejected;
 use App\Game\Events\TerritoryCaptured;
+use App\Game\Events\TroopsAwarded;
+use App\Game\Exceptions\InvalidPlayerType;
 use App\Game\Exceptions\InvalidSubmissionStatus;
+use App\Game\Exceptions\InvalidTaskerSubmissionPassive;
 use App\Game\Exceptions\ModifierAttachmentNotFound;
 use App\Game\Exceptions\TerritoryAlreadyHeld;
 use App\Models\Admin;
@@ -23,6 +31,7 @@ use App\Models\Modifier;
 use App\Models\Player;
 use App\Models\Submission;
 use App\Models\Task;
+use App\Models\TaskerSubmission;
 use App\Models\Team;
 use App\Models\Territory;
 use Illuminate\Support\Carbon;
@@ -39,6 +48,8 @@ class GameCoordinator {
         string $screenshotUrl,
         ?string $notes = null,
     ): Submission {
+        $this->ensurePlayerType($player, PlayerType::Contestant);
+
         $player->loadMissing('team');
         $task->loadMissing('activity.territory');
 
@@ -70,6 +81,127 @@ class GameCoordinator {
         event(new SubmissionCreated($submission));
 
         return $submission;
+    }
+
+    public function createTaskerSubmission(
+        Player $player,
+        TaskTier $tier,
+        string $taskName,
+        bool $isPassive,
+        string $screenshotUrl,
+        ?string $notes = null,
+    ): TaskerSubmission {
+        $this->ensurePlayerType($player, PlayerType::Tasker);
+        $this->ensureValidTaskerPassive($tier, $isPassive);
+
+        $submission = new TaskerSubmission([
+            'status' => SubmissionStatus::Pending,
+            'tier' => $tier,
+            'task_name' => $taskName,
+            'is_passive' => $isPassive,
+            'discord_thread_id' => null,
+            'submitted_by' => $player->id,
+            'notes' => $notes,
+            'screenshot_url' => $screenshotUrl,
+        ]);
+
+        $submission->setRelation('submittedBy', $player);
+        $submission->save();
+
+        event(new TaskerSubmissionCreated($submission));
+
+        return $submission;
+    }
+
+    public function approveTaskerSubmission(TaskerSubmission $submission, Admin $admin): TaskerSubmission {
+        $submission->loadMissing('submittedBy.team');
+
+        return DB::transaction(function () use ($submission, $admin): TaskerSubmission {
+            /** @var TaskerSubmission $lockedSubmission */
+            $lockedSubmission = TaskerSubmission::query()
+                ->with(['submittedBy.team', 'approvedBy'])
+                ->lockForUpdate()
+                ->findOrFail($submission->id);
+
+            $this->ensurePending($lockedSubmission);
+
+            $player = $lockedSubmission->submittedBy;
+            $team = $player?->team;
+            if ($player === null || $team === null) {
+                throw new \RuntimeException(
+                    "Tasker submission #{$lockedSubmission->id} is missing a submitter team.",
+                );
+            }
+
+            $lockedSubmission->status = SubmissionStatus::Approved;
+            $lockedSubmission->approved_by = $admin->id;
+            $lockedSubmission->approved_at = now();
+            $lockedSubmission->save();
+            $lockedSubmission->setRelation('approvedBy', $admin);
+
+            $this->awardTroopsForTaskCompletion(
+                $team,
+                $player,
+                $lockedSubmission->task_name,
+                $lockedSubmission->tier->getTroops((bool) $lockedSubmission->is_passive),
+            );
+
+            event(new TaskerSubmissionApproved($lockedSubmission, $admin));
+
+            return $lockedSubmission->fresh([
+                'approvedBy',
+                'submittedBy.team',
+            ]) ?? $lockedSubmission;
+        });
+    }
+
+    public function rejectTaskerSubmission(TaskerSubmission $submission, Admin $admin): TaskerSubmission {
+        return DB::transaction(function () use ($submission, $admin): TaskerSubmission {
+            /** @var TaskerSubmission $lockedSubmission */
+            $lockedSubmission = TaskerSubmission::query()
+                ->lockForUpdate()
+                ->findOrFail($submission->id);
+
+            $this->ensurePending($lockedSubmission);
+
+            $lockedSubmission->status = SubmissionStatus::Rejected;
+            $lockedSubmission->approved_by = $admin->id;
+            $lockedSubmission->approved_at = now();
+            $lockedSubmission->save();
+            $lockedSubmission->setRelation('approvedBy', $admin);
+
+            event(new TaskerSubmissionRejected($lockedSubmission, $admin));
+
+            return $lockedSubmission->fresh([
+                'approvedBy',
+                'submittedBy',
+            ]) ?? $lockedSubmission;
+        });
+    }
+
+    public function awardTroopsForTaskCompletion(
+        Team $team,
+        Player $player,
+        string $taskName,
+        int $amount,
+    ): int {
+        /** @var Team $lockedTeam */
+        $lockedTeam = Team::query()
+            ->lockForUpdate()
+            ->findOrFail($team->id);
+
+        $lockedTeam->increment('troops', $amount);
+        $lockedTeam->refresh();
+
+        event(new TroopsAwarded(
+            team: $lockedTeam,
+            player: $player,
+            taskName: $taskName,
+            amount: $amount,
+            newTotal: (int) $lockedTeam->troops,
+        ));
+
+        return $amount;
     }
 
     public function approveSubmission(Submission $submission, Admin $admin): ApproveSubmissionResult {
@@ -407,9 +539,21 @@ class GameCoordinator {
             ->exists();
     }
 
-    private function ensurePending(Submission $submission): void {
+    private function ensurePending(Submission|TaskerSubmission $submission): void {
         if ($submission->status !== SubmissionStatus::Pending) {
             throw new InvalidSubmissionStatus($submission);
+        }
+    }
+
+    private function ensurePlayerType(Player $player, PlayerType $expected): void {
+        if ($player->type !== $expected) {
+            throw new InvalidPlayerType($player, $expected);
+        }
+    }
+
+    private function ensureValidTaskerPassive(TaskTier $tier, bool $isPassive): void {
+        if (! $tier->isCombatTier() && ! $isPassive) {
+            throw new InvalidTaskerSubmissionPassive($tier);
         }
     }
 

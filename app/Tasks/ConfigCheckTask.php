@@ -9,6 +9,8 @@ use App\Enums\Discord\KnownRootEntity;
 use App\Enums\Discord\KnownServer;
 use App\Enums\Discord\KnownServerEntity;
 use App\Enums\Discord\KnownUser;
+use App\Models\Team;
+use Discord\Parts\Channel\Channel;
 use Illuminate\Support\Collection;
 use Laracord\Tasks\Task;
 
@@ -18,6 +20,7 @@ class ConfigCheckTask extends Task {
     public function handle(): void {
         $this->checkConfig();
         $this->checkDiscordEntitiesExist();
+        $this->checkTeamSections();
 
         $this->logger()->info('Configuration validated; all Discord entities exist!');
 
@@ -45,6 +48,20 @@ class ConfigCheckTask extends Task {
             $this->logger()->error('Boot aborted: Discord configuration does not match live entities.');
             $this->console()->table(
                 ['Type', 'Name', 'ID', 'Error'],
+                $errors->all(),
+            );
+
+            $this->bot()->shutdown();
+        }
+    }
+
+    public function checkTeamSections(): void {
+        $errors = $this->invalidTeamSections();
+
+        if (! $errors->isEmpty()) {
+            $this->logger()->error('Boot aborted: team Discord sections are missing or invalid.');
+            $this->console()->table(
+                ['Team', 'Section ID', 'Error'],
                 $errors->all(),
             );
 
@@ -113,5 +130,36 @@ class ConfigCheckTask extends Task {
                     'not found in '.$entity->getServer()->value,
                 ]),
         );
+    }
+
+    /**
+     * @return Collection<int, array{string, string, string}>
+     */
+    protected function invalidTeamSections(): Collection {
+        $guild = KnownServer::TaskmanTactics->getObject();
+
+        /** @var Collection<int, array{string, string, string}> $errors */
+        $errors = collect();
+
+        foreach (Team::query()->orderBy('id')->get(['id', 'name', 'discord_section_id']) as $team) {
+            if ($team->discord_section_id === null || $team->discord_section_id === '') {
+                $errors->push([$team->name, '—', 'discord_section_id not set']);
+
+                continue;
+            }
+
+            if (! $guild) {
+                $errors->push([$team->name, $team->discord_section_id, 'guild unavailable']);
+
+                continue;
+            }
+
+            $section = $guild->channels->get('id', $team->discord_section_id);
+            if (! $section instanceof Channel || $section->type !== Channel::TYPE_GUILD_CATEGORY) {
+                $errors->push([$team->name, $team->discord_section_id, 'section not found']);
+            }
+        }
+
+        return $errors;
     }
 }

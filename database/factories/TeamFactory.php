@@ -19,7 +19,10 @@ class TeamFactory extends Factory {
             'icon_url' => null,
             'avatar_url' => null,
             'discord_role_id' => (string) fake()->unique()->numerify('##################'),
+            'discord_section_id' => null,
+            'tasker_submissions_discord_channel_id' => null,
             'points' => fake()->numberBetween(0, 1000),
+            'troops' => 0,
         ];
     }
 

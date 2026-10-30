@@ -13,15 +13,19 @@ A controllable location on the map with Defence and optional ownership by a Team
 _Avoid_: zone, area, tile, region (when meaning a single Territory)
 
 **Territory channel**:
-A Discord text channel that belongs to exactly one Territory via that Territory's `discord_channel_id`. Slash commands that are territory-scoped may only run here.
+A Discord text channel that belongs to exactly one Territory via that Territory's `discord_channel_id`. Territory-scoped slash commands (such as Contestant `/submit`) may only run here.
 _Avoid_: region channel, drop channel
+
+**Tasker submissions channel**:
+A Discord text channel that belongs to exactly one Team via that Team's `tasker_submissions_discord_channel_id`. Taskers use `/submit` here to create Tasker Submissions.
+_Avoid_: territory channel, team channel (when meaning this specific channel)
 
 **Defence**:
 A Territory's defensive strength. Spoken as Defence; stored as hitpoints (`base_hitpoints`, `current_hitpoints`, `max_hitpoints`).
 _Avoid_: HP, health (in domain talk)
 
 **Team**:
-A competing faction of Players that can own Territories and accumulate Points.
+A competing faction of Players that can own Territories and accumulate Points and Troops. Each Team has a Discord section for team-specific channels.
 _Avoid_: faction, side, guild (when meaning the contest competitor)
 
 **Capture**:
@@ -34,7 +38,11 @@ _Avoid_: capture count, times captured (when meaning this ordinal)
 
 **Points**:
 A Team's contest score. Increased by awards such as Capture awards and holding awards.
-_Avoid_: score, XP, credits
+_Avoid_: score, XP, credits, Troops
+
+**Troops**:
+A Team resource earned when a Tasker Submission is approved. Distinct from Points; spent later to Reinforce Territories.
+_Avoid_: Points, soldiers, reinforcements (when meaning the balance itself)
 
 **Holding award**:
 A Points award for a Team that has continuously owned a Territory through a completed holding period since Capture (or since the previous Holding award on that Territory). May include a Region monopoly bonus when that Team owns every Territory in the Region at award time.
@@ -53,30 +61,45 @@ A completable objective tied to an Activity in a Territory, with an attack roll 
 _Avoid_: drop (the Task itself; drops are probabilistic in simulation only)
 
 **Submission**:
-A player's claim that they completed a Task in a Territory their Team does not currently hold, backed by screenshot evidence and reviewed by an Admin.
-_Avoid_: drop, submit drop, claim
+A Contestant's claim that they completed a Task in a Territory their Team does not currently hold, backed by screenshot evidence and reviewed by an Admin. Approval triggers an Attack. Distinct from a Tasker Submission.
+_Avoid_: drop, submit drop, claim, Tasker Submission
+
+**Tasker Submission**:
+A Tasker's claim that they completed a task of a given Task Tier, backed by screenshot evidence and reviewed by an Admin. Approval awards Troops. Has no Attack, Modifiers, or dice roll. Distinct from a Submission.
+_Avoid_: Submission, drop, tasker drop
+
+**Task Tier**:
+The difficulty band of a Tasker Submission: Easy, Medium, Hard, Elite, Passive, Extra, or Pets. Determines how many Troops an approved Tasker Submission awards (with a lower amount when marked passive on Easy–Elite).
+_Avoid_: difficulty, rank (when meaning this enum)
 
 **Submission status**:
-One of pending, approved, rejected, or failed. Pending means awaiting Admin review; approved and rejected are terminal review outcomes; failed means Review thread setup did not succeed and the Submission is not reviewable.
+One of pending, approved, rejected, or failed. Applies to both Submissions and Tasker Submissions. Pending means awaiting Admin review; approved and rejected are terminal review outcomes; failed means Review thread setup did not succeed and the record is not reviewable.
 _Avoid_: denied (prefer rejected for the status itself)
 
 **Player**:
-A registered contest participant identified by their Discord user id. Only Players may create Submissions.
+A registered contest participant identified by their Discord user id. A Player is either a Contestant or a Tasker. Only Players may create Submissions or Tasker Submissions.
 _Avoid_: user, member (when meaning the registered participant)
 
+**Contestant**:
+A Player type that completes Territory Tasks and creates Submissions to Attack.
+_Avoid_: Tasker, soldier (when meaning this type)
+
+**Tasker**:
+A Player type that completes tasks for Troops and creates Tasker Submissions in their Team's Tasker submissions channel.
+_Avoid_: Contestant, troop (when meaning this type)
+
 **Admin**:
-A staff reviewer synced from the Discord Admin role, identified by Discord user id. Admins approve or reject Submissions.
+A staff reviewer synced from the Discord Admin role, identified by Discord user id. Admins approve or reject Submissions and Tasker Submissions.
 _Avoid_: moderator, reviewer (unless speaking generically)
 
 **Review**:
-An approve or reject outcome on a pending Submission. Admin-driven Reviews record who reviewed it; automatic rejects after a Team Captures a Territory leave the reviewer unset. Both record when.
+An approve or reject outcome on a pending Submission or Tasker Submission. Admin-driven Reviews record who reviewed it; automatic rejects after a Team Captures a Territory leave the reviewer unset (Submissions only). Both record when.
 _Avoid_: audit, moderation pass, deny (prefer reject for the Review outcome)
 
 **Review thread**:
-The Discord thread used for Admin Review of one Submission. Created when the Submission is created; updated and closed when it is reviewed.
+The Discord thread used for Admin Review of one Submission or Tasker Submission. Created when the record is created; updated and closed when it is reviewed.
 _Avoid_: submission thread, drop thread
 
 **Game Event**:
-A domain notification that something happened in the game (submission creation, submission review, Capture, failed Attack, Points award). Distinct from Discord gateway listeners.
+A domain notification that something happened in the game (submission creation, submission review, Capture, failed Attack, Points award, Troops award). Distinct from Discord gateway listeners.
 _Avoid_: Discord event, Laracord event (when meaning game resolution)
-

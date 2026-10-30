@@ -8,12 +8,19 @@ use App\Game\Events\SubmissionApproved;
 use App\Game\Events\SubmissionCreated;
 use App\Game\Events\SubmissionRejected;
 use App\Game\Events\SubmissionUpdated;
+use App\Game\Events\TaskerSubmissionApproved;
+use App\Game\Events\TaskerSubmissionCreated;
+use App\Game\Events\TaskerSubmissionRejected;
 use App\Game\Events\TerritoryCaptured;
+use App\Game\Events\TroopsAwarded;
 use App\Game\Listeners\AnnounceOnAttackFailed;
 use App\Game\Listeners\AnnounceOnPointsAwarded;
 use App\Game\Listeners\AnnounceOnTerritoryCaptured;
+use App\Game\Listeners\AnnounceOnTroopsAwarded;
 use App\Game\Listeners\CloseThreadOnSubmissionReviewed;
+use App\Game\Listeners\CloseThreadOnTaskerSubmissionReviewed;
 use App\Game\Listeners\CreateThreadOnSubmissionCreated;
+use App\Game\Listeners\CreateThreadOnTaskerSubmissionCreated;
 use App\Game\Listeners\PersistOnGameEvent;
 use App\Game\Listeners\RejectPendingSubmissionsOnTerritoryCaptured;
 use App\Game\Listeners\UpdateReviewMessageOnSubmissionUpdated;
@@ -63,6 +70,12 @@ class BotServiceProvider extends LaracordServiceProvider {
         Event::listen(
             [SubmissionApproved::class, SubmissionRejected::class],
             CloseThreadOnSubmissionReviewed::class,
+        );
+        Event::listen(TaskerSubmissionCreated::class, CreateThreadOnTaskerSubmissionCreated::class);
+        Event::listen(TroopsAwarded::class, AnnounceOnTroopsAwarded::class);
+        Event::listen(
+            [TaskerSubmissionApproved::class, TaskerSubmissionRejected::class],
+            CloseThreadOnTaskerSubmissionReviewed::class,
         );
     }
 }

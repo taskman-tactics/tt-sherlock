@@ -53,6 +53,12 @@ class DiscordStructureSyncTask extends Task {
             $territoriesSynced++;
         }
 
+        $taskerChannelsSynced = 0;
+        foreach (Team::all() as $team) {
+            yield $this->syncTeamTaskerSubmissionsChannel($guild, $team);
+            $taskerChannelsSynced++;
+        }
+
         $teamChannelAccess = $this->buildTeamChannelAccess();
         $territoryChannelIds = Territory::query()
             ->whereNotNull('discord_channel_id')
@@ -72,6 +78,7 @@ class DiscordStructureSyncTask extends Task {
 
         $this->logger()->info(
             "Synced {$regionsSynced} regions, {$territoriesSynced} territories,"
+            ." {$taskerChannelsSynced} tasker submission channels,"
             ." and channel permissions for {$permissionsSynced} teams"
         );
     }
@@ -347,6 +354,73 @@ class DiscordStructureSyncTask extends Task {
         return $channel->save()->then(function (Channel $channel) use ($territory): Channel {
             $territory->discord_channel_id = $channel->id;
             $territory->save();
+
+            return $channel;
+        });
+    }
+
+    private function syncTeamTaskerSubmissionsChannel(Guild $guild, Team $team): PromiseInterface {
+        return $this->doSyncTeamTaskerSubmissionsChannel($guild, $team)->then(
+            fn () => null,
+            function ($error) use ($team): null {
+                $reason = $error instanceof Throwable ? $error->getMessage() : (string) $error;
+                $this->logger()->error(
+                    "Failed to sync tasker submissions channel for team {$team->id} ({$team->name}): {$reason}"
+                );
+
+                return null;
+            },
+        );
+    }
+
+    private function doSyncTeamTaskerSubmissionsChannel(Guild $guild, Team $team): PromiseInterface {
+        if ($team->discord_section_id === null) {
+            $this->logger()->warning(
+                "Team {$team->id} ({$team->name}) skipped; discord_section_id is not set"
+            );
+
+            return resolve(null);
+        }
+
+        $section = $guild->channels->get('id', $team->discord_section_id);
+        if (! $this->isRegionSection($section)) {
+            $this->logger()->warning(
+                "Team {$team->id} ({$team->name}) skipped; section {$team->discord_section_id} missing"
+            );
+
+            return resolve(null);
+        }
+
+        if ($team->tasker_submissions_discord_channel_id !== null) {
+            $channel = $guild->channels->get('id', $team->tasker_submissions_discord_channel_id);
+            if ($this->isTerritoryChannel($channel)) {
+                return resolve($channel);
+            }
+
+            $this->logger()->warning(
+                "Team {$team->id} tasker submissions channel {$team->tasker_submissions_discord_channel_id} missing; recreating"
+            );
+            $team->tasker_submissions_discord_channel_id = null;
+            $team->save();
+        }
+
+        return $this->createTaskerSubmissionsChannel($guild, $team, $team->discord_section_id);
+    }
+
+    private function createTaskerSubmissionsChannel(
+        Guild $guild,
+        Team $team,
+        string $sectionId,
+    ): PromiseInterface {
+        $channel = $guild->channels->create([
+            'name' => 'tasker-submissions',
+            'type' => Channel::TYPE_GUILD_TEXT,
+            'parent_id' => $sectionId,
+        ]);
+
+        return $channel->save()->then(function (Channel $channel) use ($team): Channel {
+            $team->tasker_submissions_discord_channel_id = $channel->id;
+            $team->save();
 
             return $channel;
         });

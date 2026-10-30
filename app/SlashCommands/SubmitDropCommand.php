@@ -3,8 +3,12 @@
 namespace App\SlashCommands;
 
 use App\Enums\Discord\KnownRole;
+use App\Enums\PlayerType;
 use App\Enums\SubmissionStatus;
+use App\Enums\TaskTier;
+use App\Game\Exceptions\InvalidPlayerType;
 use App\Game\Exceptions\InvalidSubmissionStatus;
+use App\Game\Exceptions\InvalidTaskerSubmissionPassive;
 use App\Game\Exceptions\TerritoryAlreadyHeld;
 use App\Game\GameCoordinator;
 use App\Laracord\Commands\SlashCommand;
@@ -12,6 +16,8 @@ use App\Models\Admin;
 use App\Models\Player;
 use App\Models\Submission;
 use App\Models\Task;
+use App\Models\TaskerSubmission;
+use App\Models\Team;
 use App\Models\Territory;
 use Discord\Builders\Components\Option;
 use Discord\Builders\MessageBuilder;
@@ -31,7 +37,7 @@ class SubmitDropCommand extends SlashCommand {
 
     protected $name = 'submit';
 
-    protected $description = 'Submit a task completion for this territory.';
+    protected $description = 'Submit a task completion for a territory or tasker submissions channel.';
 
     protected GameCoordinator $coordinator;
 
@@ -47,20 +53,61 @@ class SubmitDropCommand extends SlashCommand {
                 $submissionId,
                 SubmissionStatus::Rejected,
             ),
+            'tasker-approve:{submissionId}' => fn (Interaction $interaction, string $submissionId) => $this->reviewTasker(
+                $interaction,
+                $submissionId,
+                SubmissionStatus::Approved,
+            ),
+            'tasker-deny:{submissionId}' => fn (Interaction $interaction, string $submissionId) => $this->reviewTasker(
+                $interaction,
+                $submissionId,
+                SubmissionStatus::Rejected,
+            ),
         ];
     }
 
     public function handle(Interaction $interaction): void {
         $territory = $this->territoryForChannel($interaction->channel_id);
-        if ($territory === null) {
-            $this->ephemeral($interaction, 'The `/submit` command can only be used in a territory channel.');
+        if ($territory !== null) {
+            $this->handleTerritorySubmit($interaction, $territory);
 
             return;
         }
 
+        $team = $this->teamForTaskerSubmissionsChannel($interaction->channel_id);
+        if ($team !== null) {
+            $this->handleTaskerSubmit($interaction, $team);
+
+            return;
+        }
+
+        $this->ephemeral(
+            $interaction,
+            'The `/submit` command can only be used in a territory channel, or by taskers in their team\'s tasker submissions channel.',
+        );
+    }
+
+    public function coordinator(): GameCoordinator {
+        if (isset($this->coordinator)) {
+            return $this->coordinator;
+        }
+
+        return $this->coordinator = app(GameCoordinator::class);
+    }
+
+    private function handleTerritorySubmit(Interaction $interaction, Territory $territory): void {
         $player = $this->playerForInteraction($interaction);
         if ($player === null) {
             $this->ephemeral($interaction, 'You must be a registered player to submit a task.');
+
+            return;
+        }
+
+        if ($player->type !== PlayerType::Contestant) {
+            $this->ephemeral(
+                $interaction,
+                'Only contestants can submit in territory channels. Taskers should use their team\'s tasker submissions channel.',
+            );
 
             return;
         }
@@ -92,22 +139,55 @@ class SubmitDropCommand extends SlashCommand {
             ->stringSelect('Task', options: $taskOptions, minValues: 1, maxValues: 1, required: true)
             ->fileUpload('Screenshot', minValues: 1, maxValues: 1, required: true)
             ->paragraph('Notes', placeholder: 'Optional additional information')
-            ->submit($this->handleModalSubmit(...))
+            ->submit($this->handleTerritoryModalSubmit(...))
             ->show();
     }
 
-    public function coordinator(): GameCoordinator {
-        if (isset($this->coordinator)) {
-            return $this->coordinator;
+    private function handleTaskerSubmit(Interaction $interaction, Team $team): void {
+        $player = $this->playerForInteraction($interaction);
+        if ($player === null) {
+            $this->ephemeral($interaction, 'You must be a registered player to submit a task.');
+
+            return;
         }
 
-        return $this->coordinator = app(GameCoordinator::class);
+        if ($player->type !== PlayerType::Tasker) {
+            $this->ephemeral(
+                $interaction,
+                'Only taskers can submit in the tasker submissions channel. Contestants should use a territory channel.',
+            );
+
+            return;
+        }
+
+        if ((int) $player->team_id !== (int) $team->id) {
+            $this->ephemeral(
+                $interaction,
+                'You can only submit in your own team\'s tasker submissions channel.',
+            );
+
+            return;
+        }
+
+        $tierOptions = collect(TaskTier::cases())
+            ->map(fn (TaskTier $tier) => Option::new($tier->name, $tier->value))
+            ->all();
+
+        $this->modal('Tasker Submit', $interaction)
+            ->id('tasker-submit-'.$interaction->id)
+            ->stringSelect('Tier', key: 'tier', options: $tierOptions, minValues: 1, maxValues: 1, required: true)
+            ->text('Task Name', key: 'taskName', maxLength: 100, required: true)
+            ->checkbox('Passive', key: 'passive', description: 'Required for Passive, Extra, and Pets tiers')
+            ->fileUpload('Screenshot', minValues: 1, maxValues: 1, required: true)
+            ->paragraph('Notes', placeholder: 'Optional additional information')
+            ->submit($this->handleTaskerModalSubmit(...))
+            ->show();
     }
 
     /**
      * @param  Collection<int, Component>  $components
      */
-    private function handleModalSubmit(Interaction $interaction, Collection $components): void {
+    private function handleTerritoryModalSubmit(Interaction $interaction, Collection $components): void {
         $interaction->acknowledgeWithResponse(ephemeral: true)->then(
             function () use ($interaction, $components) {
                 try {
@@ -116,6 +196,12 @@ class SubmitDropCommand extends SlashCommand {
                     return $interaction->updateOriginalResponse(
                         MessageBuilder::new()->setContent(
                             'Your team already holds this territory. You cannot submit tasks against your own territory.',
+                        ),
+                    );
+                } catch (InvalidPlayerType) {
+                    return $interaction->updateOriginalResponse(
+                        MessageBuilder::new()->setContent(
+                            'Only contestants can submit in territory channels.',
                         ),
                     );
                 } catch (Throwable $error) {
@@ -131,6 +217,45 @@ class SubmitDropCommand extends SlashCommand {
                 return $interaction->updateOriginalResponse(
                     MessageBuilder::new()->setContent(
                         "Submission #{$submission->id} created. A review thread will be created shortly.",
+                    ),
+                );
+            },
+        );
+    }
+
+    /**
+     * @param  Collection<int, Component>  $components
+     */
+    private function handleTaskerModalSubmit(Interaction $interaction, Collection $components): void {
+        $interaction->acknowledgeWithResponse(ephemeral: true)->then(
+            function () use ($interaction, $components) {
+                try {
+                    $submission = $this->createTaskerSubmissionFromModal($interaction, $components);
+                } catch (InvalidTaskerSubmissionPassive) {
+                    return $interaction->updateOriginalResponse(
+                        MessageBuilder::new()->setContent(
+                            'Passive must be checked when submitting Passive, Extra, or Pets tiers.',
+                        ),
+                    );
+                } catch (InvalidPlayerType) {
+                    return $interaction->updateOriginalResponse(
+                        MessageBuilder::new()->setContent(
+                            'Only taskers can submit in the tasker submissions channel.',
+                        ),
+                    );
+                } catch (Throwable $error) {
+                    $this->logger()->error("Failed to create tasker submission: {$error->getMessage()}");
+
+                    return $interaction->updateOriginalResponse(
+                        MessageBuilder::new()->setContent(
+                            'Failed to create the tasker submission. Please try again.',
+                        ),
+                    );
+                }
+
+                return $interaction->updateOriginalResponse(
+                    MessageBuilder::new()->setContent(
+                        "Tasker submission #{$submission->id} created. A review thread will be created shortly.",
                     ),
                 );
             },
@@ -158,33 +283,70 @@ class SubmitDropCommand extends SlashCommand {
             throw new \RuntimeException('Selected task is not available in this territory.');
         }
 
-        $notesComponent = $components->get('custom_id', 'notes');
-        $notes = filled($notesComponent?->value) ? trim((string) $notesComponent->value) : null;
-
-        $attachment = $this->screenshotAttachment($interaction);
-        if ($attachment === null || ! filled($attachment->url)) {
-            throw new \RuntimeException('Screenshot is required.');
-        }
+        $notes = $this->notesFromComponents($components);
+        $screenshotUrl = $this->requiredScreenshotUrl($interaction);
 
         return $this->coordinator()->createSubmission(
             $player,
             $task,
-            $attachment->url,
+            $screenshotUrl,
+            $notes,
+        );
+    }
+
+    /**
+     * @param  Collection<int, Component>  $components
+     */
+    private function createTaskerSubmissionFromModal(
+        Interaction $interaction,
+        Collection $components,
+    ): TaskerSubmission {
+        $team = $this->teamForTaskerSubmissionsChannel($interaction->channel_id);
+        if ($team === null) {
+            throw new \RuntimeException('Not a tasker submissions channel.');
+        }
+
+        $player = $this->playerForInteraction($interaction);
+        if ($player === null) {
+            throw new \RuntimeException('Player is not registered.');
+        }
+
+        if ((int) $player->team_id !== (int) $team->id) {
+            throw new \RuntimeException('Player is not on this team.');
+        }
+
+        $tierComponent = $components->get('custom_id', 'tier');
+        $tierValue = $tierComponent?->values[0] ?? null;
+        $tier = TaskTier::tryFrom((string) $tierValue);
+        if ($tier === null) {
+            throw new \RuntimeException('Selected tier is invalid.');
+        }
+
+        $taskNameComponent = $components->get('custom_id', 'taskName');
+        $taskName = trim((string) ($taskNameComponent?->value ?? ''));
+        if ($taskName === '') {
+            throw new \RuntimeException('Task name is required.');
+        }
+
+        $passiveComponent = $components->get('custom_id', 'passive');
+        $isPassive = (bool) ($passiveComponent?->value ?? false);
+
+        $notes = $this->notesFromComponents($components);
+        $screenshotUrl = $this->requiredScreenshotUrl($interaction);
+
+        return $this->coordinator()->createTaskerSubmission(
+            $player,
+            $tier,
+            $taskName,
+            $isPassive,
+            $screenshotUrl,
             $notes,
         );
     }
 
     private function review(Interaction $interaction, string $submissionId, SubmissionStatus $status): void {
-        if (! $this->memberHasAdminRole($interaction->member)) {
-            $this->ephemeral($interaction, 'Only admins can review submissions.');
-
-            return;
-        }
-
-        $admin = Admin::where('discord_user_id', $interaction->user->id)->first();
+        $admin = $this->resolveReviewingAdmin($interaction);
         if ($admin === null) {
-            $this->ephemeral($interaction, 'Your admin account is not synced yet. Try again in a minute.');
-
             return;
         }
 
@@ -228,6 +390,89 @@ class SubmitDropCommand extends SlashCommand {
         );
     }
 
+    private function reviewTasker(Interaction $interaction, string $submissionId, SubmissionStatus $status): void {
+        $admin = $this->resolveReviewingAdmin($interaction);
+        if ($admin === null) {
+            return;
+        }
+
+        $submission = TaskerSubmission::find($submissionId);
+        if ($submission === null) {
+            $this->ephemeral($interaction, 'This tasker submission could not be found.');
+
+            return;
+        }
+
+        $interaction->acknowledge()->then(
+            function () use ($interaction, $submission, $admin, $status, $submissionId) {
+                $coordinator = $this->coordinator();
+
+                try {
+                    if ($status === SubmissionStatus::Approved) {
+                        $coordinator->approveTaskerSubmission($submission, $admin);
+                    } else {
+                        $coordinator->rejectTaskerSubmission($submission, $admin);
+                    }
+                } catch (InvalidSubmissionStatus) {
+                    return $this->ephemeralFollowUp(
+                        $interaction,
+                        'This tasker submission has already been reviewed.',
+                    );
+                } catch (Throwable $error) {
+                    $this->logger()->error(
+                        "Failed to review tasker submission #{$submissionId}: {$error->getMessage()}"
+                    );
+
+                    return $this->ephemeralFollowUp(
+                        $interaction,
+                        'Failed to review this tasker submission. Please try again.',
+                    );
+                }
+            },
+            function ($error) use ($submissionId) {
+                $reason = $error instanceof Throwable ? $error->getMessage() : (string) $error;
+                $this->logger()->error(
+                    "Failed to acknowledge review for tasker submission #{$submissionId}: {$reason}"
+                );
+            },
+        );
+    }
+
+    private function resolveReviewingAdmin(Interaction $interaction): ?Admin {
+        if (! $this->memberHasAdminRole($interaction->member)) {
+            $this->ephemeral($interaction, 'Only admins can review submissions.');
+
+            return null;
+        }
+
+        $admin = Admin::where('discord_user_id', $interaction->user->id)->first();
+        if ($admin === null) {
+            $this->ephemeral($interaction, 'Your admin account is not synced yet. Try again in a minute.');
+
+            return null;
+        }
+
+        return $admin;
+    }
+
+    /**
+     * @param  Collection<int, Component>  $components
+     */
+    private function notesFromComponents(Collection $components): ?string {
+        $notesComponent = $components->get('custom_id', 'notes');
+
+        return filled($notesComponent?->value) ? trim((string) $notesComponent->value) : null;
+    }
+
+    private function requiredScreenshotUrl(Interaction $interaction): string {
+        $attachment = $this->screenshotAttachment($interaction);
+        if ($attachment === null || ! filled($attachment->url)) {
+            throw new \RuntimeException('Screenshot is required.');
+        }
+
+        return $attachment->url;
+    }
+
     private function ephemeralFollowUp(Interaction $interaction, string $content): PromiseInterface {
         return $interaction->sendFollowUpMessage(
             MessageBuilder::new()->setContent($content),
@@ -245,6 +490,14 @@ class SubmitDropCommand extends SlashCommand {
         }
 
         return Territory::where('discord_channel_id', $channelId)->first();
+    }
+
+    private function teamForTaskerSubmissionsChannel(?string $channelId): ?Team {
+        if ($channelId === null) {
+            return null;
+        }
+
+        return Team::where('tasker_submissions_discord_channel_id', $channelId)->first();
     }
 
     private function playerForInteraction(Interaction $interaction): ?Player {

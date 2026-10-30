@@ -3,6 +3,7 @@
 namespace App\Laracord\Discord;
 
 use Discord\Builders\Components\ActionRow;
+use Discord\Builders\Components\Checkbox;
 use Discord\Builders\Components\ComponentObject;
 use Discord\Builders\Components\FileUpload;
 use Discord\Builders\Components\Label;
@@ -98,6 +99,25 @@ class Modal extends LaracordModal {
                 ->setMaxValues($maxValues)
                 ->setRequired($required),
         )->setDescription($description);
+
+        return $this;
+    }
+
+    /**
+     * Add a checkbox component to the modal.
+     */
+    public function checkbox(
+        string $label,
+        ?string $key = null,
+        ?string $description = null,
+        ?bool $value = null,
+    ): self {
+        $this->components[] = Label::new(
+            $label,
+            Checkbox::new($key ?? Str::camel($label))
+                ->setValue($value),
+            $description,
+        );
 
         return $this;
     }

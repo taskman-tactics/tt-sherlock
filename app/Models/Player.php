@@ -38,4 +38,11 @@ class Player extends Model {
     public function submissions(): HasMany {
         return $this->hasMany(Submission::class, 'submitted_by');
     }
+
+    /**
+     * @return HasMany<TaskerSubmission, $this>
+     */
+    public function taskerSubmissions(): HasMany {
+        return $this->hasMany(TaskerSubmission::class, 'submitted_by');
+    }
 }
