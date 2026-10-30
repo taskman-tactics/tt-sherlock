@@ -4,8 +4,10 @@ namespace App\Events;
 
 use App\Enums\Discord\KnownServer;
 use App\Enums\Discord\KnownUser;
+use Discord\Builders\MessageBuilder;
 use Discord\Discord;
 use Discord\Parts\Channel\Message;
+use Discord\Parts\Channel\Message\AllowedMentions;
 use Discord\WebSockets\Event as WebSocketEvent;
 use Laracord\Events\Event;
 use Throwable;
@@ -13,13 +15,14 @@ use Throwable;
 class MentionWatch extends Event {
     protected $handler = WebSocketEvent::MESSAGE_CREATE;
 
-    protected $enabled = false;
+    protected $enabled = true;
 
     public function handle(Message $message, Discord $discord): void {
         $targetServerId = KnownServer::default()->getId();
         $watchedUserId = KnownUser::Alan->getId();
+        $kelticUserId = KnownUser::Keltic->getId();
 
-        if ($targetServerId === null || $watchedUserId === null) {
+        if ($targetServerId === null || $watchedUserId === null || $kelticUserId === null) {
             return;
         }
 
@@ -50,14 +53,16 @@ class MentionWatch extends Event {
         $kelticMention = KnownUser::Keltic->getMention();
         $content = "Hey {$watchedMention}, {$kelticMention} wanted you to know someone is looking for you!";
 
-        $this
-            ->message()
-            ->body($content)
-            ->reply($message)
-            ->then(null, function ($error) {
-                $reason = $error instanceof Throwable ? $error->getMessage() : (string) $error;
+        $builder = MessageBuilder::new()
+            ->setContent($content)
+            ->setAllowedMentions(
+                AllowedMentions::none()->addUser($kelticUserId),
+            );
 
-                $this->logger()->error("Failed to send mention reply: {$reason}");
-            });
+        $message->reply($builder)->then(null, function ($error) {
+            $reason = $error instanceof Throwable ? $error->getMessage() : (string) $error;
+
+            $this->logger()->error("Failed to send mention reply: {$reason}");
+        });
     }
 }
