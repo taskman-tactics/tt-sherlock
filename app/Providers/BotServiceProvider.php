@@ -11,7 +11,7 @@ use App\Game\Listeners\AnnounceAttackFailed;
 use App\Game\Listeners\AnnounceTerritoryCaptured;
 use App\Game\Listeners\CloseThreadOnSubmissionReviewed;
 use App\Game\Listeners\CreateThreadOnSubmissionCreated;
-use App\Game\Listeners\LogGameEvent;
+use App\Game\Listeners\PersistOnGameEvent;
 use App\Game\Listeners\RejectPendingSubmissionsOnTerritoryCaptured;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -49,7 +49,7 @@ class BotServiceProvider extends LaracordServiceProvider {
 
         Model::unguard();
 
-        Event::listen('App\Game\Events\*', LogGameEvent::class);
+        Event::listen('App\Game\Events\*', PersistOnGameEvent::class);
         Event::listen(SubmissionCreated::class, CreateThreadOnSubmissionCreated::class);
         Event::listen(AttackFailed::class, AnnounceAttackFailed::class);
         Event::listen(TerritoryCaptured::class, AnnounceTerritoryCaptured::class);

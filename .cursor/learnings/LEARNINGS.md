@@ -137,3 +137,9 @@ Action: pending
 Source: grill / design session (AttackFailed / TerritoryCaptured announcements)
 Finding: Reordering `event()` so combat announcements fire before `SubmissionApproved` only orders when listener `handle()` starts. Existing Discord listeners return after kicking off React promises (`sendMessage`, `archive`), so archive can still race ahead of combat posts.
 Why structural: Do not treat Laravel Game Event dispatch order as a happens-before guarantee for Discord side effects unless promises are explicitly chained (or work is otherwise synchronized).
+
+### 2026-10-30 — Do not junction vendor into a git worktree
+Action: pending
+Source: incident
+Finding: `mklink /J vendor ../tt-sherlock/vendor` made Composer’s `$baseDir` resolve to the main checkout (`dirname(real vendor path)`), so PSR-4 `App\` loaded classes from the wrong tree and new worktree models were “not found.”
+Why structural: Composer autoload paths are relative to the vendor directory’s parent; a junction/symlink to another checkout’s vendor steals that parent. Run `composer install` (and copy `.env`) in each worktree instead.
