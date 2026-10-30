@@ -13,12 +13,16 @@ A controllable location on the map with Defence and optional ownership by a Team
 _Avoid_: zone, area, tile, region (when meaning a single Territory)
 
 **Territory channel**:
-A Discord text channel that belongs to exactly one Territory via that Territory's `discord_channel_id`. Territory-scoped slash commands (such as Contestant `/submit`) may only run here.
+A Discord text channel that belongs to exactly one Territory via that Territory's `discord_channel_id`. Territory-scoped slash commands (such as Contestant `/submit`) may only run here. A kind of Guarded channel.
 _Avoid_: region channel, drop channel
 
 **Tasker submissions channel**:
-A Discord text channel that belongs to exactly one Team via that Team's `tasker_submissions_discord_channel_id`. Taskers use `/submit` here to create Tasker Submissions.
+A Discord text channel that belongs to exactly one Team via that Team's `tasker_submissions_discord_channel_id`. Taskers use `/submit` here to create Tasker Submissions. A kind of Guarded channel.
 _Avoid_: territory channel, team channel (when meaning this specific channel)
+
+**Guarded channel**:
+A Discord text channel restricted to contest interactions rather than free chat. Exactly the Territory channels and the Tasker submissions channels.
+_Avoid_: submission channel (ambiguous with Submission vs Tasker Submission)
 
 **Defence**:
 A Territory's defensive strength. Spoken as Defence; stored as hitpoints (`base_hitpoints`, `current_hitpoints`, `max_hitpoints`).

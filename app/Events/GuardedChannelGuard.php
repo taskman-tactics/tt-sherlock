@@ -3,6 +3,7 @@
 namespace App\Events;
 
 use App\Enums\Discord\KnownRole;
+use App\Models\Team;
 use App\Models\Territory;
 use Discord\Discord;
 use Discord\Parts\Channel\Message;
@@ -11,15 +12,15 @@ use Illuminate\Support\Facades\Cache;
 use Laracord\Events\Event;
 use Throwable;
 
-class TerritoryChannelGuard extends Event {
-    private const TERRITORY_CHANNEL_IDS_CACHE_KEY = 'territory_discord_channel_ids';
+class GuardedChannelGuard extends Event {
+    private const GUARDED_CHANNEL_IDS_CACHE_KEY = 'guarded_discord_channel_ids';
 
-    private const TERRITORY_CHANNEL_IDS_CACHE_TTL_SECONDS = 300;
+    private const GUARDED_CHANNEL_IDS_CACHE_TTL_SECONDS = 300;
 
     protected $handler = WebSocketEvent::MESSAGE_CREATE;
 
     public function handle(Message $message, Discord $discord): void {
-        if (! $this->isTerritoryChannel($message->channel_id)) {
+        if (! $this->isGuardedChannel($message->channel_id)) {
             return;
         }
 
@@ -30,29 +31,40 @@ class TerritoryChannelGuard extends Event {
         $message->delete()->then(null, function ($error) {
             $reason = $error instanceof Throwable ? $error->getMessage() : (string) $error;
 
-            $this->logger()->error("Failed to delete territory channel message: {$reason}");
+            $this->logger()->error("Failed to delete guarded channel message: {$reason}");
         });
     }
 
-    private function isTerritoryChannel(?string $channelId): bool {
+    private function isGuardedChannel(?string $channelId): bool {
         if ($channelId === null) {
             return false;
         }
 
-        return in_array($channelId, $this->territoryChannelIds(), true);
+        return in_array($channelId, $this->guardedChannelIds(), true);
     }
 
     /**
      * @return list<string>
      */
-    private function territoryChannelIds(): array {
+    private function guardedChannelIds(): array {
         return Cache::remember(
-            self::TERRITORY_CHANNEL_IDS_CACHE_KEY,
-            self::TERRITORY_CHANNEL_IDS_CACHE_TTL_SECONDS,
-            fn (): array => Territory::query()
-                ->whereNotNull('discord_channel_id')
-                ->pluck('discord_channel_id')
-                ->all(),
+            self::GUARDED_CHANNEL_IDS_CACHE_KEY,
+            self::GUARDED_CHANNEL_IDS_CACHE_TTL_SECONDS,
+            function (): array {
+                $territoryChannelIds = Territory::query()
+                    ->whereNotNull('discord_channel_id')
+                    ->pluck('discord_channel_id');
+
+                $taskerSubmissionsChannelIds = Team::query()
+                    ->whereNotNull('tasker_submissions_discord_channel_id')
+                    ->pluck('tasker_submissions_discord_channel_id');
+
+                return $territoryChannelIds
+                    ->merge($taskerSubmissionsChannelIds)
+                    ->unique()
+                    ->values()
+                    ->all();
+            },
         );
     }
 
