@@ -18,10 +18,14 @@ _Avoid_: region channel, drop channel
 
 **Tasker submissions channel**:
 A Discord text channel that belongs to exactly one Team via that Team's `tasker_submissions_discord_channel_id`. Taskers use `/submit` here to create Tasker Submissions. A kind of Guarded channel.
-_Avoid_: territory channel, team channel (when meaning this specific channel)
+_Avoid_: territory channel, team channel, bank screenshots channel (when meaning this specific channel)
+
+**Bank screenshots channel**:
+A Discord text channel that belongs to exactly one Team via that Team's `bank_screenshots_discord_channel_id`. Contestants use `/bank` here to create Bank Screenshots. A kind of Guarded channel.
+_Avoid_: tasker submissions channel, territory channel, team channel (when meaning this specific channel)
 
 **Guarded channel**:
-A Discord text channel restricted to contest interactions rather than free chat. Exactly the Territory channels and the Tasker submissions channels.
+A Discord text channel restricted to contest interactions rather than free chat. Exactly the Territory channels, the Tasker submissions channels, and the Bank screenshots channels.
 _Avoid_: submission channel (ambiguous with Submission vs Tasker Submission)
 
 **Defence**:
@@ -93,16 +97,29 @@ One of pending, approved, rejected, or failed. Applies to both Submissions and T
 _Avoid_: denied (prefer rejected for the status itself)
 
 **Player**:
-A registered contest participant identified by their Discord user id. A Player is either a Contestant or a Tasker. Only Players may create Submissions or Tasker Submissions.
+A registered contest participant identified by their Discord user id. A Player is either a Contestant or a Tasker. Only Players may create Submissions, Tasker Submissions, or Bank Screenshots.
 _Avoid_: user, member (when meaning the registered participant)
 
 **Contestant**:
-A Player type that completes Territory Tasks and creates Submissions to Attack.
+A Player type that completes Territory Tasks and creates Submissions to Attack, and submits Bank Screenshots in their Team's Bank screenshots channel.
 _Avoid_: Tasker, soldier (when meaning this type)
 
 **Tasker**:
 A Player type that completes tasks for Troops and creates Tasker Submissions in their Team's Tasker submissions channel.
 _Avoid_: Contestant, troop (when meaning this type)
+
+**Bank Screenshot Type**:
+A named kind of bank evidence with instructions Contestants follow when submitting a Bank Screenshot of that kind.
+_Avoid_: screenshot category, bank type (when meaning this entity)
+
+**Bank Screenshot**:
+A Contestant's uploaded screenshot of a given Bank Screenshot Type, posted into their Player bank thread. Archival evidence — not Reviewed and not a Submission or Tasker Submission.
+_Avoid_: Submission, Tasker Submission, bank drop
+
+**Player bank thread**:
+The Discord thread on a Team's Bank screenshots channel that holds one Player's Bank Screenshots. Created on that Player's first `/bank` and reused afterward.
+_Avoid_: Review thread, submission thread
+
 
 **Admin**:
 A staff reviewer synced from the Discord Admin role, identified by Discord user id. Admins approve or reject Submissions and Tasker Submissions.

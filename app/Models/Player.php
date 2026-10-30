@@ -52,4 +52,11 @@ class Player extends Model {
     public function reinforcements(): HasMany {
         return $this->hasMany(Reinforcement::class, 'dispatched_by');
     }
+
+    /**
+     * @return HasMany<BankScreenshot, $this>
+     */
+    public function bankScreenshots(): HasMany {
+        return $this->hasMany(BankScreenshot::class);
+    }
 }

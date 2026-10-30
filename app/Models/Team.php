@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Storage;
 
@@ -100,5 +101,12 @@ class Team extends Model {
      */
     public function reinforcements(): HasMany {
         return $this->hasMany(Reinforcement::class);
+    }
+
+    /**
+     * @return HasManyThrough<BankScreenshot, Player, $this>
+     */
+    public function bankScreenshots(): HasManyThrough {
+        return $this->hasManyThrough(BankScreenshot::class, Player::class);
     }
 }

@@ -59,8 +59,13 @@ class GuardedChannelGuard extends Event {
                     ->whereNotNull('tasker_submissions_discord_channel_id')
                     ->pluck('tasker_submissions_discord_channel_id');
 
+                $bankScreenshotsChannelIds = Team::query()
+                    ->whereNotNull('bank_screenshots_discord_channel_id')
+                    ->pluck('bank_screenshots_discord_channel_id');
+
                 return $territoryChannelIds
                     ->merge($taskerSubmissionsChannelIds)
+                    ->merge($bankScreenshotsChannelIds)
                     ->unique()
                     ->values()
                     ->all();

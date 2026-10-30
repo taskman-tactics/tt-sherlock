@@ -25,6 +25,7 @@ class PlayerFactory extends Factory {
             'type' => fake()->randomElement(PlayerType::cases()),
             'rank' => fake()->randomElement(PlayerRank::cases()),
             'discord_id' => (string) fake()->unique()->numerify('##################'),
+            'bank_screenshots_discord_thread_id' => null,
         ];
     }
 }

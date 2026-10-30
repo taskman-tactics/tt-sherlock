@@ -179,3 +179,21 @@ Action: pending
 Source: feedback (reinforcement dispatched announcement)
 Finding: Wrote “Those troops will arrive at `<t:…:R>`”, which reads as “arrive at in 3 hours”. Relative timestamp markup already supplies “in …” / “… ago”; surrounding copy must not add “at”/“in” before it.
 Why structural: Any Discord relative-time announcement must treat `<t:unix:R>` as a full time phrase, not a bare clock value.
+
+### 2026-10-30 — MySQL-only MODIFY COLUMN migrations break SQLite Pest runs
+Action: pending
+Source: incident (bank screenshot tests)
+Finding: `ALTER TABLE … MODIFY COLUMN … ENUM(...)` in `2026_10_29_233501_add_failed_status_to_submissions_table` fails on phpunit’s sqlite `:memory:` driver and blocks every RefreshDatabase test. Skip the raw statement when the driver is `sqlite` (SQLite does not enforce MySQL ENUM membership the same way).
+Why structural: Raw MySQL DDL in migrations must be driver-gated when the suite uses SQLite, or tests cannot migrate at all.
+
+### 2026-10-30 — Filament Resource::canDelete alone may not hide Edit DeleteAction
+Action: pending
+Source: incident (BankScreenshotType delete-when-used)
+Finding: Overriding `BankScreenshotTypeResource::canDelete()` was not enough for `assertActionHidden(DeleteAction::class)` on the Edit page; the header `DeleteAction` stayed visible. Explicit `->visible(fn (): bool => …::canDelete($this->getRecord()))` on the page action (and table row action) was required.
+Why structural: Conditional delete UX in Filament should set `visible`/`disabled` on the DeleteAction, not assume Resource `canDelete` alone hides header actions.
+
+### 2026-10-30 — Discord modal “readonly” text uses Text Display, not Text Input
+Action: pending
+Source: feedback (`/bank` Instructions field)
+Finding: Discord Text Inputs have no disabled/readonly flag. For display-only modal copy (e.g. bank screenshot instructions), use a top-level Text Display component (`Modal::textDisplay`), not a pre-filled paragraph Text Input.
+Why structural: Any modal that should show non-editable content must use Text Display; editable fields stay as Label-wrapped Text Inputs.

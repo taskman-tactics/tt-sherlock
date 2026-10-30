@@ -8,6 +8,7 @@ use Discord\Builders\Components\ComponentObject;
 use Discord\Builders\Components\FileUpload;
 use Discord\Builders\Components\Label;
 use Discord\Builders\Components\StringSelect;
+use Discord\Builders\Components\TextDisplay;
 use Discord\Builders\Components\TextInput;
 use Exception;
 use Illuminate\Support\Str;
@@ -79,6 +80,15 @@ class Modal extends LaracordModal {
             $value,
             $required,
         );
+    }
+
+    /**
+     * Add a read-only Text Display (markdown) to the modal.
+     */
+    public function textDisplay(string $content): self {
+        $this->components[] = TextDisplay::new($content);
+
+        return $this;
     }
 
     /**
@@ -171,7 +181,7 @@ class Modal extends LaracordModal {
     }
 
     private function wrapComponent(ComponentObject $component): ComponentObject {
-        if ($component instanceof Label || $component instanceof ActionRow) {
+        if ($component instanceof Label || $component instanceof ActionRow || $component instanceof TextDisplay) {
             return $component;
         }
 
