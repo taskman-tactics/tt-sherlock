@@ -597,7 +597,7 @@ class GameCoordinator {
                 ->lockForUpdate()
                 ->findOrFail($lockedTerritory->captured_by_team_id);
 
-            $points = $this->teamHoldsEntireRegion($lockedTeam, $lockedTerritory) ? 2 : 1;
+            $points = $this->teamHoldsEntireRegion($lockedTeam, $lockedTerritory) ? 3 : 2;
 
             $lockedTeam->increment('points', $points);
             $lockedTeam->refresh();
