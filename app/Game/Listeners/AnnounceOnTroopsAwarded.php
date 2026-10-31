@@ -3,6 +3,7 @@
 namespace App\Game\Listeners;
 
 use App\Enums\Discord\KnownServer;
+use App\Enums\TroopsAwardReason;
 use App\Game\Events\TroopsAwarded;
 use Discord\Builders\MessageBuilder;
 use Discord\Parts\Channel\Channel;
@@ -12,6 +13,10 @@ class AnnounceOnTroopsAwarded {
     use PostsDiscordAnnouncements;
 
     public function handle(TroopsAwarded $event): void {
+        if ($event->reason !== TroopsAwardReason::TaskCompleted || $event->player === null) {
+            return;
+        }
+
         $channelId = $event->team->tasker_submissions_discord_channel_id;
 
         if ($channelId === null) {

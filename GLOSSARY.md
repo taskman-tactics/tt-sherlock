@@ -53,12 +53,16 @@ The 1-based count of times a given Team has Captured a given Territory over the 
 _Avoid_: capture count, times captured (when meaning this ordinal)
 
 **Points**:
-A Team's contest score. Increased by awards such as Capture awards and holding awards.
+A Team's contest score. Changed by Capture awards, Holding awards, and Manual awards.
 _Avoid_: score, XP, credits, Troops
 
 **Troops**:
-A Team resource earned when a Tasker Submission is approved. Distinct from Points; spent by Captains and Lieutenants to dispatch Reinforcements.
+A Team resource earned when a Tasker Submission is approved, and also changed by Manual awards. Distinct from Points; spent by Captains and Lieutenants to dispatch Reinforcements.
 _Avoid_: Points, soldiers, Reinforcement (when meaning the Team balance itself)
+
+**Manual award**:
+An Admin grant of Points or Troops to a Team outside Capture, Holding, or Tasker Submission approval. The amount may be negative to remove Points or Troops; a Team's balance cannot go below zero.
+_Avoid_: adjust, admin grant, correction (when meaning this award)
 
 **Reinforcement**:
 A shipment of Troops spent by a Captain or Lieutenant to raise a held Territory's Defence. Created as Dispatched (Troops deducted immediately); on arrival becomes Reinforced (Defence raised, clamped to Max) if the Team still holds the Territory, or Returned (Troops refunded) if ownership changed. Arrives on the next six-hour event threshold, or immediately during a Territory's post-Capture grace window.
@@ -130,7 +134,7 @@ _Avoid_: Review thread, submission thread
 
 
 **Admin**:
-A staff reviewer synced from the Discord Admin role, identified by Discord user id. Admins approve or reject Submissions and Tasker Submissions.
+A staff reviewer synced from the Discord Admin role, identified by Discord user id. Admins approve or reject Submissions and Tasker Submissions, and may issue Manual awards of Points or Troops.
 _Avoid_: moderator, reviewer (unless speaking generically)
 
 **Review**:

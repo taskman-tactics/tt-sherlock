@@ -10,7 +10,7 @@ class AnnounceOnPointsAwarded {
     use PostsDiscordAnnouncements;
 
     public function handle(PointsAwarded $event): void {
-        if ($event->reason !== PointsAwardReason::TerritoryHeld) {
+        if ($event->reason !== PointsAwardReason::TerritoryHeld || $event->territory === null) {
             return;
         }
 

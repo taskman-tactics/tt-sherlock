@@ -8,6 +8,7 @@ use App\Enums\ReinforcementStatus;
 use App\Enums\SubmissionStatus;
 use App\Enums\TaskStrategy;
 use App\Enums\TaskTier;
+use App\Enums\TroopsAwardReason;
 use App\Game\Combat\AttackSimulation;
 use App\Game\Combat\AttackSimulator;
 use App\Game\Events\AttackFailed;
@@ -29,8 +30,10 @@ use App\Game\Exceptions\InvalidPlayerType;
 use App\Game\Exceptions\InvalidSubmissionStatus;
 use App\Game\Exceptions\InvalidTaskerSubmissionPassive;
 use App\Game\Exceptions\ModifierAttachmentNotFound;
+use App\Game\Exceptions\PointsUnderflow;
 use App\Game\Exceptions\TerritoryAlreadyHeld;
 use App\Game\Exceptions\TerritoryNotHeld;
+use App\Game\Exceptions\TroopUnderflow;
 use App\Models\Admin;
 use App\Models\Capture;
 use App\Models\Modifier;
@@ -162,6 +165,7 @@ class GameCoordinator {
                 $player,
                 $lockedSubmission->task_name,
                 $lockedSubmission->tier->getTroops((bool) $lockedSubmission->is_passive),
+                $admin,
             );
 
             event(new TaskerSubmissionApproved($lockedSubmission, $admin));
@@ -202,6 +206,7 @@ class GameCoordinator {
         Player $player,
         string $taskName,
         int $amount,
+        Admin $awardedBy,
     ): int {
         /** @var Team $lockedTeam */
         $lockedTeam = Team::query()
@@ -217,9 +222,91 @@ class GameCoordinator {
             taskName: $taskName,
             amount: $amount,
             newTotal: (int) $lockedTeam->troops,
+            reason: TroopsAwardReason::TaskCompleted,
+            awardedBy: $awardedBy,
         ));
 
         return $amount;
+    }
+
+    public function awardTroopsManually(
+        Team $team,
+        int $amount,
+        Admin $by,
+        ?string $notes = null,
+    ): int {
+        if ($amount === 0) {
+            throw new InvalidArgumentException('Manual troop award amount must be non-zero.');
+        }
+
+        return DB::transaction(function () use ($team, $amount, $by, $notes): int {
+            /** @var Team $lockedTeam */
+            $lockedTeam = Team::query()
+                ->lockForUpdate()
+                ->findOrFail($team->id);
+
+            $available = (int) $lockedTeam->troops;
+
+            if ($amount < 0 && $available + $amount < 0) {
+                throw new TroopUnderflow($lockedTeam, $amount, $available);
+            }
+
+            $lockedTeam->increment('troops', $amount);
+            $lockedTeam->refresh();
+
+            event(new TroopsAwarded(
+                team: $lockedTeam,
+                player: null,
+                taskName: null,
+                amount: $amount,
+                newTotal: (int) $lockedTeam->troops,
+                reason: TroopsAwardReason::Manual,
+                awardedBy: $by,
+                notes: $notes,
+            ));
+
+            return $amount;
+        });
+    }
+
+    public function awardPointsManually(
+        Team $team,
+        int $amount,
+        Admin $by,
+        ?string $notes = null,
+    ): int {
+        if ($amount === 0) {
+            throw new InvalidArgumentException('Manual points award amount must be non-zero.');
+        }
+
+        return DB::transaction(function () use ($team, $amount, $by, $notes): int {
+            /** @var Team $lockedTeam */
+            $lockedTeam = Team::query()
+                ->lockForUpdate()
+                ->findOrFail($team->id);
+
+            $available = (int) $lockedTeam->points;
+
+            if ($amount < 0 && $available + $amount < 0) {
+                throw new PointsUnderflow($lockedTeam, $amount, $available);
+            }
+
+            $lockedTeam->increment('points', $amount);
+            $lockedTeam->refresh();
+
+            event(new PointsAwarded(
+                team: $lockedTeam,
+                points: $amount,
+                territory: null,
+                captureNumber: null,
+                reason: PointsAwardReason::Manual,
+                newTotal: (int) $lockedTeam->points,
+                awardedBy: $by,
+                notes: $notes,
+            ));
+
+            return $amount;
+        });
     }
 
     public function approveSubmission(Submission $submission, Admin $admin): ApproveSubmissionResult {
@@ -295,6 +382,7 @@ class GameCoordinator {
                     $team,
                     $lockedTerritory,
                     $lockedSubmission,
+                    $admin,
                 );
                 $team->refresh();
 
@@ -439,6 +527,7 @@ class GameCoordinator {
         Team $team,
         Territory $territory,
         Submission $submission,
+        Admin $awardedBy,
     ): int {
         /** @var Team $lockedTeam */
         $lockedTeam = Team::query()
@@ -469,6 +558,8 @@ class GameCoordinator {
             territory: $territory,
             captureNumber: $captureNumber,
             reason: PointsAwardReason::TerritoryCaptured,
+            newTotal: (int) $lockedTeam->points,
+            awardedBy: $awardedBy,
         ));
 
         return $points;
@@ -611,6 +702,8 @@ class GameCoordinator {
                 territory: $lockedTerritory,
                 captureNumber: null,
                 reason: PointsAwardReason::TerritoryHeld,
+                newTotal: (int) $lockedTeam->points,
+                awardedBy: null,
             ));
 
             return $points;

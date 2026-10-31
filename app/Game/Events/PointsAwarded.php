@@ -3,6 +3,7 @@
 namespace App\Game\Events;
 
 use App\Enums\PointsAwardReason;
+use App\Models\Admin;
 use App\Models\Team;
 use App\Models\Territory;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
@@ -18,8 +19,11 @@ class PointsAwarded implements ShouldDispatchAfterCommit {
     public function __construct(
         public Team $team,
         public int $points,
-        public Territory $territory,
+        public ?Territory $territory,
         public ?int $captureNumber,
         public PointsAwardReason $reason,
+        public int $newTotal,
+        public ?Admin $awardedBy,
+        public ?string $notes = null,
     ) {}
 }
