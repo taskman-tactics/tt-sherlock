@@ -786,11 +786,9 @@ class GameCoordinator {
     }
 
     private function failChip(AttackSimulation $attack, ?TaskStrategy $strategy): int {
-        $raw = match ($strategy) {
-            TaskStrategy::MachineGun => $attack->main->actual,
-            default => $attack->main->minimum,
+        return match ($strategy) {
+            TaskStrategy::MachineGun => max(0, $attack->main->actual),
+            default => max(1, $attack->main->minimum),
         };
-
-        return max(0, $raw);
     }
 }
