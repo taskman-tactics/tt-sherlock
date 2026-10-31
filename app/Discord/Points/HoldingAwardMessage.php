@@ -8,7 +8,7 @@ class HoldingAwardMessage {
         string $territoryName,
         int $points,
     ): string {
-        if ($points >= 2) {
+        if ($points >= 3) {
             return "<@&{$teamRoleId}> earned +{$points} points for holding {$territoryName} (Region control bonus).";
         }
 
