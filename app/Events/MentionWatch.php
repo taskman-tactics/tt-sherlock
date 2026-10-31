@@ -6,8 +6,10 @@ use App\Enums\Discord\KnownServer;
 use App\Enums\Discord\KnownUser;
 use Discord\Builders\MessageBuilder;
 use Discord\Discord;
+use Discord\Parts\Channel\Channel;
 use Discord\Parts\Channel\Message;
 use Discord\Parts\Channel\Message\AllowedMentions;
+use Discord\Parts\Channel\Thread\Thread;
 use Discord\WebSockets\Event as WebSocketEvent;
 use Laracord\Events\Event;
 use Throwable;
@@ -49,6 +51,16 @@ class MentionWatch extends Event {
             return;
         }
 
+        $channel = $message->channel;
+        if (! $channel instanceof Channel && ! $channel instanceof Thread) {
+            return;
+        }
+
+        if (! $this->canSeeChannel(KnownUser::Alan, $channel)
+            || ! $this->canSeeChannel(KnownUser::Keltic, $channel)) {
+            return;
+        }
+
         $watchedMention = KnownUser::Alan->getMention();
         $kelticMention = KnownUser::Keltic->getMention();
         $content = "Hey {$watchedMention}, {$kelticMention} wanted you to know someone is looking for you!";
@@ -64,5 +76,16 @@ class MentionWatch extends Event {
 
             $this->logger()->error("Failed to send mention reply: {$reason}");
         });
+    }
+
+    private function canSeeChannel(KnownUser $user, Channel|Thread $channel): bool {
+        $member = $user->getObjectInServer();
+        if ($member === null) {
+            return false;
+        }
+
+        $permissions = $member->getPermissions($channel);
+
+        return $permissions?->view_channel === true;
     }
 }
