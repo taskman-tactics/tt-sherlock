@@ -68,6 +68,10 @@ _Avoid_: adjust, admin grant, correction (when meaning this award)
 A shipment of Troops spent by a Captain or Lieutenant to raise a held Territory's Defence. Created as Dispatched (Troops deducted immediately); on arrival becomes Reinforced (Defence raised, clamped to Max) if the Team still holds the Territory, or Returned (Troops refunded) if ownership changed. Arrives on the next six-hour event threshold, or immediately during a Territory's post-Capture grace window.
 _Avoid_: Fortify, heal, repair, Troops (when meaning the shipment)
 
+**Desertion**:
+A one-Defence loss on a held Territory at a six-hour Reinforcement threshold when current Defence is above Base and no Submission against that Territory has been approved since the previous threshold. Happens before Reinforcements arrive that threshold; deserted Troops are not returned to the Team. Missed thresholds are resolved in chronological order (each Desertion before Reinforcements due that threshold). Signaled by the TroopsDeserted Game Event.
+_Avoid_: boredom, decay, attrition, max Defence (when meaning this mechanic — the floor trigger is Base, not Max)
+
 **Captain**:
 A Player rank that leads a Team. Captains (with Lieutenants) may dispatch Reinforcements.
 _Avoid_: leader, commander (when meaning this rank)
@@ -146,5 +150,5 @@ The Discord thread used for Admin Review of one Submission or Tasker Submission.
 _Avoid_: submission thread, drop thread
 
 **Game Event**:
-A domain notification that something happened in the game (submission creation, submission review, Capture, failed Attack, Points award, Troops award, Reinforcement dispatch/arrival). Distinct from Discord gateway listeners.
+A domain notification that something happened in the game (submission creation, submission review, Capture, failed Attack, Points award, Troops award, Reinforcement dispatch/arrival, Desertion). Distinct from Discord gateway listeners.
 _Avoid_: Discord event, Laracord event (when meaning game resolution)

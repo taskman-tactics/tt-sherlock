@@ -25,6 +25,7 @@ use App\Game\Events\TaskerSubmissionCreated;
 use App\Game\Events\TaskerSubmissionRejected;
 use App\Game\Events\TerritoryCaptured;
 use App\Game\Events\TroopsAwarded;
+use App\Game\Events\TroopsDeserted;
 use App\Game\Exceptions\InsufficientTroops;
 use App\Game\Exceptions\InvalidPlayerType;
 use App\Game\Exceptions\InvalidSubmissionStatus;
@@ -652,12 +653,16 @@ class GameCoordinator {
     }
 
     public function checkForDispatchedReinforcements(): void {
+        $now = now();
+
+        $this->processReinforcementThresholdsUpTo($now);
+
         Reinforcement::query()
             ->where('status', ReinforcementStatus::Dispatched)
-            ->where('arrives_at', '<=', now())
+            ->where('arrives_at', '<=', $now)
             ->orderBy('id')
-            ->each(function (Reinforcement $reinforcement): void {
-                $this->resolveDispatchedReinforcement($reinforcement);
+            ->each(function (Reinforcement $reinforcement) use ($now): void {
+                $this->resolveDispatchedReinforcement($reinforcement, $now);
             });
     }
 
@@ -727,8 +732,124 @@ class GameCoordinator {
         });
     }
 
-    private function resolveDispatchedReinforcement(Reinforcement $reinforcement): void {
-        DB::transaction(function () use ($reinforcement): void {
+    private function processReinforcementThresholdsUpTo(Carbon $now): void {
+        $startsAt = Carbon::parse((string) config('taskman-tactics.event_starts_at'));
+
+        if ($now->lessThan($startsAt)) {
+            return;
+        }
+
+        $latestPast = $this->latestReinforcementThresholdAtOrBefore($now);
+        $maxProcessed = Territory::query()->max('last_reinforcement_tick_processed_at');
+        $bootstrapTo = $maxProcessed !== null
+            ? Carbon::parse($maxProcessed)
+            : $latestPast->copy()->subHours(self::REINFORCEMENT_INTERVAL_HOURS);
+
+        Territory::query()
+            ->whereNull('last_reinforcement_tick_processed_at')
+            ->update(['last_reinforcement_tick_processed_at' => $bootstrapTo]);
+
+        $cursor = Territory::query()->min('last_reinforcement_tick_processed_at');
+
+        if ($cursor === null) {
+            return;
+        }
+
+        $threshold = $this->nextReinforcementThreshold(Carbon::parse($cursor));
+
+        while ($threshold->lessThanOrEqualTo($now)) {
+            $this->resolveReinforcementThreshold($threshold);
+            $threshold = $this->nextReinforcementThreshold($threshold);
+        }
+    }
+
+    private function resolveReinforcementThreshold(Carbon $threshold): void {
+        Territory::query()
+            ->whereNotNull('captured_by_team_id')
+            ->orderBy('id')
+            ->each(function (Territory $territory) use ($threshold): void {
+                $this->maybeDesertTroops($territory, $threshold);
+            });
+
+        Reinforcement::query()
+            ->where('status', ReinforcementStatus::Dispatched)
+            ->where('arrives_at', '<=', $threshold)
+            ->orderBy('id')
+            ->each(function (Reinforcement $reinforcement) use ($threshold): void {
+                $this->resolveDispatchedReinforcement($reinforcement, $threshold);
+            });
+
+        Territory::query()
+            ->where(function ($query) use ($threshold): void {
+                $query
+                    ->whereNull('last_reinforcement_tick_processed_at')
+                    ->orWhere('last_reinforcement_tick_processed_at', '<', $threshold);
+            })
+            ->update(['last_reinforcement_tick_processed_at' => $threshold]);
+    }
+
+    private function maybeDesertTroops(Territory $territory, Carbon $threshold): void {
+        DB::transaction(function () use ($territory, $threshold): void {
+            /** @var Territory $lockedTerritory */
+            $lockedTerritory = Territory::query()
+                ->lockForUpdate()
+                ->findOrFail($territory->id);
+
+            if ($lockedTerritory->captured_by_team_id === null) {
+                return;
+            }
+
+            if (
+                $lockedTerritory->last_reinforcement_tick_processed_at !== null
+                && $lockedTerritory->last_reinforcement_tick_processed_at->greaterThanOrEqualTo($threshold)
+            ) {
+                return;
+            }
+
+            $defenceBefore = (int) $lockedTerritory->current_hitpoints;
+            $baseDefence = (int) $lockedTerritory->base_hitpoints;
+
+            if ($defenceBefore <= $baseDefence) {
+                return;
+            }
+
+            $windowStart = $threshold->copy()->subHours(self::REINFORCEMENT_INTERVAL_HOURS);
+
+            if ($this->territoryHadApprovedSubmissionInWindow($lockedTerritory, $windowStart, $threshold)) {
+                return;
+            }
+
+            $defenceAfter = $defenceBefore - 1;
+            $lockedTerritory->current_hitpoints = $defenceAfter;
+            $lockedTerritory->save();
+
+            event(new TroopsDeserted(
+                territory: $lockedTerritory,
+                threshold: $threshold->copy(),
+                defenceBefore: $defenceBefore,
+                defenceAfter: $defenceAfter,
+            ));
+        });
+    }
+
+    private function territoryHadApprovedSubmissionInWindow(
+        Territory $territory,
+        Carbon $windowStart,
+        Carbon $windowEnd,
+    ): bool {
+        return Submission::query()
+            ->where('status', SubmissionStatus::Approved)
+            ->whereNotNull('approved_at')
+            ->where('approved_at', '>', $windowStart)
+            ->where('approved_at', '<=', $windowEnd)
+            ->whereHas('task.activity', function ($query) use ($territory): void {
+                $query->where('territory_id', $territory->id);
+            })
+            ->exists();
+    }
+
+    private function resolveDispatchedReinforcement(Reinforcement $reinforcement, Carbon $asOf): void {
+        DB::transaction(function () use ($reinforcement, $asOf): void {
             /** @var Reinforcement $lockedReinforcement */
             $lockedReinforcement = Reinforcement::query()
                 ->lockForUpdate()
@@ -737,7 +858,7 @@ class GameCoordinator {
             if (
                 $lockedReinforcement->status !== ReinforcementStatus::Dispatched
                 || $lockedReinforcement->arrives_at === null
-                || $lockedReinforcement->arrives_at->greaterThan(now())
+                || $lockedReinforcement->arrives_at->greaterThan($asOf)
             ) {
                 return;
             }
@@ -823,6 +944,20 @@ class GameCoordinator {
         $seconds = self::REINFORCEMENT_INTERVAL_HOURS * 3600;
         $elapsed = $after->getTimestamp() - $startsAt->getTimestamp();
         $periods = intdiv($elapsed, $seconds) + 1;
+
+        return $startsAt->copy()->addSeconds($periods * $seconds);
+    }
+
+    private function latestReinforcementThresholdAtOrBefore(Carbon $at): Carbon {
+        $startsAt = Carbon::parse((string) config('taskman-tactics.event_starts_at'));
+
+        if ($at->lessThan($startsAt)) {
+            return $startsAt->copy();
+        }
+
+        $seconds = self::REINFORCEMENT_INTERVAL_HOURS * 3600;
+        $elapsed = $at->getTimestamp() - $startsAt->getTimestamp();
+        $periods = intdiv($elapsed, $seconds);
 
         return $startsAt->copy()->addSeconds($periods * $seconds);
     }

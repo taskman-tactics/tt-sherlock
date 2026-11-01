@@ -33,6 +33,7 @@ class Territory extends Model {
         return [
             'captured_at' => 'datetime',
             'last_awarded_points_at' => 'datetime',
+            'last_reinforcement_tick_processed_at' => 'datetime',
         ];
     }
 

@@ -16,12 +16,14 @@ use App\Game\Events\TaskerSubmissionCreated;
 use App\Game\Events\TaskerSubmissionRejected;
 use App\Game\Events\TerritoryCaptured;
 use App\Game\Events\TroopsAwarded;
+use App\Game\Events\TroopsDeserted;
 use App\Game\Listeners\AnnounceOnAttackFailed;
 use App\Game\Listeners\AnnounceOnPointsAwarded;
 use App\Game\Listeners\AnnounceOnReinforcementArrived;
 use App\Game\Listeners\AnnounceOnReinforcementDispatched;
 use App\Game\Listeners\AnnounceOnTerritoryCaptured;
 use App\Game\Listeners\AnnounceOnTroopsAwarded;
+use App\Game\Listeners\AnnounceOnTroopsDeserted;
 use App\Game\Listeners\CloseThreadOnSubmissionReviewed;
 use App\Game\Listeners\CloseThreadOnTaskerSubmissionReviewed;
 use App\Game\Listeners\CreateThreadOnSubmissionCreated;
@@ -83,6 +85,7 @@ class BotServiceProvider extends LaracordServiceProvider {
         );
         Event::listen(TaskerSubmissionCreated::class, CreateThreadOnTaskerSubmissionCreated::class);
         Event::listen(TroopsAwarded::class, AnnounceOnTroopsAwarded::class);
+        Event::listen(TroopsDeserted::class, AnnounceOnTroopsDeserted::class);
         Event::listen(
             [TaskerSubmissionApproved::class, TaskerSubmissionRejected::class],
             CloseThreadOnTaskerSubmissionReviewed::class,
