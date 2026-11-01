@@ -18,50 +18,85 @@ use React\Promise\PromiseInterface;
 use Throwable;
 
 use function Discord\promiseFromGenerator;
+use function React\Promise\reject;
 use function React\Promise\resolve;
 
 class DiscordStructureSyncTask extends Task {
     protected int $interval = 60;
 
+    private int $dupeChInFlight = 0;
+
     public function handle(): void {
-        promiseFromGenerator($this->sync())
-            ->then(null, function ($error): void {
-                $reason = $error instanceof Throwable ? $error->getMessage() : (string) $error;
-                $this->logger()->error("Discord structure sync failed: {$reason}");
-            });
+        $runId = bin2hex(random_bytes(4));
+        $overlapping = $this->dupeChInFlight > 0;
+
+        if ($overlapping) {
+            $this->dupeChLog('warning', 'overlapping sync start', [
+                'runId' => $runId,
+                'inFlight' => $this->dupeChInFlight,
+            ]);
+        } else {
+            $this->dupeChLog('info', 'sync start', [
+                'runId' => $runId,
+                'inFlight' => $this->dupeChInFlight,
+            ]);
+        }
+
+        $this->dupeChInFlight++;
+
+        promiseFromGenerator($this->sync($runId))
+            ->then(
+                function () use ($runId): void {
+                    $this->dupeChInFlight = max(0, $this->dupeChInFlight - 1);
+                    $this->dupeChLog('info', 'sync end', [
+                        'runId' => $runId,
+                        'inFlight' => $this->dupeChInFlight,
+                    ]);
+                },
+                function ($error) use ($runId): void {
+                    $this->dupeChInFlight = max(0, $this->dupeChInFlight - 1);
+                    $reason = $error instanceof Throwable ? $error->getMessage() : (string) $error;
+                    $this->dupeChLog('error', 'sync failed', [
+                        'runId' => $runId,
+                        'inFlight' => $this->dupeChInFlight,
+                        'error' => $reason,
+                    ]);
+                    $this->logger()->error("[{$runId}] Discord structure sync failed: {$reason}");
+                },
+            );
     }
 
     /**
      * @return \Generator<int, PromiseInterface, mixed, void>
      */
-    private function sync(): \Generator {
+    private function sync(string $runId): \Generator {
         $server = KnownServer::TaskmanTactics;
         $guild = $server->getObject();
 
         if (! $guild instanceof Guild) {
-            $this->logger()->error("Couldn't get guild object for server {$server->value}");
+            $this->logger()->error("[{$runId}] Couldn't get guild object for server {$server->value}");
 
             return;
         }
 
         $regionsSynced = 0;
         foreach (Region::all() as $region) {
-            yield $this->syncRegion($guild, $region);
+            yield $this->syncRegion($guild, $region, $runId);
             $regionsSynced++;
         }
 
         $territoriesSynced = 0;
         foreach (Territory::with(['region', 'capturedBy'])->get() as $territory) {
-            yield $this->syncTerritory($guild, $territory);
+            yield $this->syncTerritory($guild, $territory, $runId);
             $territoriesSynced++;
         }
 
         $taskerChannelsSynced = 0;
         $bankChannelsSynced = 0;
         foreach (Team::all() as $team) {
-            yield $this->syncTeamTaskerSubmissionsChannel($guild, $team);
+            yield $this->syncTeamTaskerSubmissionsChannel($guild, $team, $runId);
             $taskerChannelsSynced++;
-            yield $this->syncTeamBankScreenshotsChannel($guild, $team);
+            yield $this->syncTeamBankScreenshotsChannel($guild, $team, $runId);
             $bankChannelsSynced++;
         }
 
@@ -81,12 +116,13 @@ class DiscordStructureSyncTask extends Task {
                 $access['channel_ids'],
                 $territoryChannelIds,
                 $territoryIdByChannelId,
+                $runId,
             );
             $permissionsSynced++;
         }
 
         $this->logger()->info(
-            "Synced {$regionsSynced} regions, {$territoriesSynced} territories,"
+            "[{$runId}] Synced {$regionsSynced} regions, {$territoriesSynced} territories,"
             ." {$taskerChannelsSynced} tasker submission channels,"
             ." {$bankChannelsSynced} bank screenshots channels,"
             ." and channel permissions for {$permissionsSynced} teams"
@@ -181,6 +217,7 @@ class DiscordStructureSyncTask extends Task {
         array $allowedChannelIds,
         array $territoryChannelIds,
         array $territoryIdByChannelId,
+        string $runId,
     ): PromiseInterface {
         return promiseFromGenerator(
             $this->doSyncTeamChannelPermissions(
@@ -190,13 +227,14 @@ class DiscordStructureSyncTask extends Task {
                 $allowedChannelIds,
                 $territoryChannelIds,
                 $territoryIdByChannelId,
+                $runId,
             )
         )->then(
             fn () => null,
-            function ($error) use ($discordRoleId): null {
+            function ($error) use ($discordRoleId, $runId): null {
                 $reason = $error instanceof Throwable ? $error->getMessage() : (string) $error;
                 $this->logger()->error(
-                    "Failed to sync channel permissions for team role {$discordRoleId}: {$reason}"
+                    "[{$runId}] Failed to sync channel permissions for team role {$discordRoleId}: {$reason}"
                 );
 
                 return null;
@@ -217,10 +255,19 @@ class DiscordStructureSyncTask extends Task {
         array $allowedChannelIds,
         array $territoryChannelIds,
         array $territoryIdByChannelId,
+        string $runId,
     ): \Generator {
+        $this->dupeChLog('info', 'perm-sync team start', [
+            'runId' => $runId,
+            'teamId' => $teamId,
+            'roleId' => $discordRoleId,
+            'allowedCount' => count($allowedChannelIds),
+            'territoryChannelCount' => count($territoryChannelIds),
+        ]);
+
         $role = $guild->roles->get('id', $discordRoleId);
         if (! $role instanceof Role) {
-            $this->logger()->warning("Team role {$discordRoleId} missing in guild; skipping permission sync");
+            $this->logger()->warning("[{$runId}] Team role {$discordRoleId} missing in guild; skipping permission sync");
 
             return;
         }
@@ -231,8 +278,15 @@ class DiscordStructureSyncTask extends Task {
             $channel = $guild->channels->get('id', $channelId);
             if (! $this->isTerritoryChannel($channel)) {
                 $this->logger()->warning(
-                    "Skipping permission sync for missing territory channel {$channelId} (role {$discordRoleId})"
+                    "[{$runId}] Skipping permission sync for missing territory channel {$channelId} (role {$discordRoleId})"
                 );
+                $this->dupeChLog('warning', 'perm-sync skip missing channel', [
+                    'runId' => $runId,
+                    'teamId' => $teamId,
+                    'roleId' => $discordRoleId,
+                    'channelId' => $channelId,
+                    'getType' => get_debug_type($channel),
+                ]);
 
                 continue;
             }
@@ -244,19 +298,25 @@ class DiscordStructureSyncTask extends Task {
 
             if (isset($allowed[$channelId])) {
                 $this->clearVisibilityGrace($teamId, (int) $territoryId);
-                yield $this->grantTeamViewChannel($channel, $role);
+                yield $this->grantTeamViewChannel($channel, $role, $runId, (int) $territoryId);
             } else {
                 yield $this->revokeTeamViewChannelIfGraceExpired(
                     $channel,
                     $role,
                     $teamId,
                     (int) $territoryId,
+                    $runId,
                 );
             }
         }
     }
 
-    private function grantTeamViewChannel(Channel $channel, Role $role): PromiseInterface {
+    private function grantTeamViewChannel(
+        Channel $channel,
+        Role $role,
+        string $runId,
+        int $territoryId,
+    ): PromiseInterface {
         $existing = $channel->overwrites->get('id', $role->id);
 
         if ($existing instanceof Overwrite
@@ -266,14 +326,34 @@ class DiscordStructureSyncTask extends Task {
             return resolve(null);
         }
 
+        $createdBefore = (bool) $channel->created;
+        $op = $existing instanceof Overwrite ? 'setOverwrite' : 'setPermissions';
+
+        $this->dupeChLog('info', 'perm-sync grant start', [
+            'runId' => $runId,
+            'territoryId' => $territoryId,
+            'channelId' => $channel->id,
+            'roleId' => $role->id,
+            'op' => $op,
+            'createdBefore' => $createdBefore,
+        ]);
+
         if ($existing instanceof Overwrite) {
             $existing->allow->view_channel = true;
             $existing->deny->view_channel = false;
 
-            return $channel->setOverwrite($role, $existing);
+            $promise = $channel->setOverwrite($role, $existing);
+        } else {
+            $promise = $channel->setPermissions($role, ['view_channel']);
         }
 
-        return $channel->setPermissions($role, ['view_channel']);
+        return $this->dupeChObserveCreatedAfter($promise, $channel, $runId, 'perm-sync grant settled', [
+            'territoryId' => $territoryId,
+            'channelId' => $channel->id,
+            'roleId' => $role->id,
+            'op' => $op,
+            'createdBefore' => $createdBefore,
+        ]);
     }
 
     private function revokeTeamViewChannelIfGraceExpired(
@@ -281,6 +361,7 @@ class DiscordStructureSyncTask extends Task {
         Role $role,
         int $teamId,
         int $territoryId,
+        string $runId,
     ): PromiseInterface {
         $existing = $channel->overwrites->get('id', $role->id);
         if (! $existing instanceof Overwrite || ! $existing->allow->view_channel) {
@@ -295,10 +376,15 @@ class DiscordStructureSyncTask extends Task {
 
         $this->clearVisibilityGrace($teamId, $territoryId);
 
-        return $this->revokeTeamViewChannel($channel, $role);
+        return $this->revokeTeamViewChannel($channel, $role, $runId, $territoryId);
     }
 
-    private function revokeTeamViewChannel(Channel $channel, Role $role): PromiseInterface {
+    private function revokeTeamViewChannel(
+        Channel $channel,
+        Role $role,
+        string $runId,
+        int $territoryId,
+    ): PromiseInterface {
         $existing = $channel->overwrites->get('id', $role->id);
         if (! $existing instanceof Overwrite || ! $existing->allow->view_channel) {
             return resolve(null);
@@ -307,10 +393,75 @@ class DiscordStructureSyncTask extends Task {
         $existing->allow->view_channel = false;
 
         if ($this->overwriteIsEmpty($existing)) {
-            return $channel->overwrites->delete($existing);
+            $createdBefore = (bool) $channel->created;
+            $this->dupeChLog('info', 'overwrite delete start', [
+                'runId' => $runId,
+                'territoryId' => $territoryId,
+                'channelId' => $channel->id,
+                'roleId' => $role->id,
+                'createdBefore' => $createdBefore,
+                'allowBitwise' => (string) $existing->allow->bitwise,
+                'denyBitwise' => (string) $existing->deny->bitwise,
+            ]);
+
+            return $channel->overwrites->delete($existing)->then(
+                function ($result) use ($channel, $role, $runId, $territoryId, $createdBefore) {
+                    $createdAfter = (bool) $channel->created;
+                    $fields = [
+                        'runId' => $runId,
+                        'territoryId' => $territoryId,
+                        'channelId' => $channel->id,
+                        'roleId' => $role->id,
+                        'createdBefore' => $createdBefore,
+                        'createdAfter' => $createdAfter,
+                    ];
+
+                    if ($createdBefore && ! $createdAfter) {
+                        $this->dupeChLog('warning', 'channel.created poisoned by overwrite delete', $fields);
+                    } else {
+                        $this->dupeChLog('info', 'overwrite delete settled', $fields);
+                    }
+
+                    return $result;
+                },
+                function ($error) use ($channel, $role, $runId, $territoryId, $createdBefore) {
+                    $reason = $error instanceof Throwable ? $error->getMessage() : (string) $error;
+                    $this->dupeChLog('error', 'overwrite delete rejected', [
+                        'runId' => $runId,
+                        'territoryId' => $territoryId,
+                        'channelId' => $channel->id,
+                        'roleId' => $role->id,
+                        'createdBefore' => $createdBefore,
+                        'createdAfter' => (bool) $channel->created,
+                        'error' => $reason,
+                    ]);
+
+                    return reject($error instanceof Throwable ? $error : new \RuntimeException($reason));
+                },
+            );
         }
 
-        return $channel->setOverwrite($role, $existing);
+        $createdBefore = (bool) $channel->created;
+        $this->dupeChLog('info', 'perm-sync revoke setOverwrite start', [
+            'runId' => $runId,
+            'territoryId' => $territoryId,
+            'channelId' => $channel->id,
+            'roleId' => $role->id,
+            'createdBefore' => $createdBefore,
+        ]);
+
+        return $this->dupeChObserveCreatedAfter(
+            $channel->setOverwrite($role, $existing),
+            $channel,
+            $runId,
+            'perm-sync revoke setOverwrite settled',
+            [
+                'territoryId' => $territoryId,
+                'channelId' => $channel->id,
+                'roleId' => $role->id,
+                'createdBefore' => $createdBefore,
+            ],
+        );
     }
 
     private function visibilityGraceHasExpired(int $teamId, int $territoryId): bool {
@@ -358,30 +509,30 @@ class DiscordStructureSyncTask extends Task {
             && (string) $overwrite->deny->bitwise === '0';
     }
 
-    private function syncRegion(Guild $guild, Region $region): PromiseInterface {
-        return $this->doSyncRegion($guild, $region)->then(
+    private function syncRegion(Guild $guild, Region $region, string $runId): PromiseInterface {
+        return $this->doSyncRegion($guild, $region, $runId)->then(
             fn () => null,
-            function ($error) use ($region): null {
+            function ($error) use ($region, $runId): null {
                 $reason = $error instanceof Throwable ? $error->getMessage() : (string) $error;
-                $this->logger()->error("Failed to sync region {$region->id} ({$region->name}): {$reason}");
+                $this->logger()->error("[{$runId}] Failed to sync region {$region->id} ({$region->name}): {$reason}");
 
                 return null;
             },
         );
     }
 
-    private function doSyncRegion(Guild $guild, Region $region): PromiseInterface {
+    private function doSyncRegion(Guild $guild, Region $region, string $runId): PromiseInterface {
         if ($region->discord_section_id === null) {
-            return $this->createRegionSection($guild, $region);
+            return $this->createRegionSection($guild, $region, $runId, 'null-id');
         }
 
         $section = $guild->channels->get('id', $region->discord_section_id);
         if (! $this->isRegionSection($section)) {
             $this->logger()->warning(
-                "Region {$region->id} section {$region->discord_section_id} missing; recreating"
+                "[{$runId}] Region {$region->id} section {$region->discord_section_id} missing; recreating"
             );
 
-            return $this->createRegionSection($guild, $region);
+            return $this->createRegionSection($guild, $region, $runId, 'cache-miss');
         }
 
         if ($section->name === $region->name) {
@@ -393,27 +544,63 @@ class DiscordStructureSyncTask extends Task {
         return $section->save();
     }
 
-    private function createRegionSection(Guild $guild, Region $region): PromiseInterface {
+    private function createRegionSection(
+        Guild $guild,
+        Region $region,
+        string $runId,
+        string $reason,
+    ): PromiseInterface {
+        $this->dupeChLog('info', 'intentional create', [
+            'runId' => $runId,
+            'kind' => 'region',
+            'entityId' => $region->id,
+            'name' => $region->name,
+            'reason' => $reason,
+            'storedSectionId' => $region->discord_section_id ?? 'null',
+        ]);
+
         $section = $guild->channels->create([
             'name' => $region->name,
             'type' => Channel::TYPE_GUILD_CATEGORY,
         ]);
 
-        return $section->save()->then(function (Channel $section) use ($region): Channel {
-            $region->discord_section_id = $section->id;
-            $region->save();
+        return $section->save()->then(function (Channel $section) use ($region, $runId, $reason): Channel {
+            try {
+                $region->discord_section_id = $section->id;
+                $region->save();
+            } catch (Throwable $error) {
+                $this->dupeChLog('warning', 'intentional create discord ok but db save failed', [
+                    'runId' => $runId,
+                    'kind' => 'region',
+                    'entityId' => $region->id,
+                    'reason' => $reason,
+                    'newChannelId' => $section->id,
+                    'error' => $error->getMessage(),
+                ]);
+
+                throw $error;
+            }
+
+            $this->dupeChLog('info', 'intentional create persisted', [
+                'runId' => $runId,
+                'kind' => 'region',
+                'entityId' => $region->id,
+                'reason' => $reason,
+                'newChannelId' => $section->id,
+                'dbSectionId' => $region->discord_section_id,
+            ]);
 
             return $section;
         });
     }
 
-    private function syncTerritory(Guild $guild, Territory $territory): PromiseInterface {
-        return $this->doSyncTerritory($guild, $territory)->then(
+    private function syncTerritory(Guild $guild, Territory $territory, string $runId): PromiseInterface {
+        return $this->doSyncTerritory($guild, $territory, $runId)->then(
             fn () => null,
-            function ($error) use ($territory): null {
+            function ($error) use ($territory, $runId): null {
                 $reason = $error instanceof Throwable ? $error->getMessage() : (string) $error;
                 $this->logger()->error(
-                    "Failed to sync territory {$territory->id} ({$territory->name}): {$reason}"
+                    "[{$runId}] Failed to sync territory {$territory->id} ({$territory->name}): {$reason}"
                 );
 
                 return null;
@@ -421,43 +608,97 @@ class DiscordStructureSyncTask extends Task {
         );
     }
 
-    private function doSyncTerritory(Guild $guild, Territory $territory): PromiseInterface {
+    private function doSyncTerritory(Guild $guild, Territory $territory, string $runId): PromiseInterface {
         $region = $territory->region;
         if (! $region instanceof Region || $region->discord_section_id === null) {
             $this->logger()->warning(
-                "Territory {$territory->id} ({$territory->name}) skipped; region section is not synced"
+                "[{$runId}] Territory {$territory->id} ({$territory->name}) skipped; region section is not synced"
             );
 
             return resolve(null);
         }
 
-        if ($territory->discord_channel_id === null) {
-            return $this->createTerritoryChannel($guild, $territory, $region->discord_section_id);
+        $storedChannelId = $territory->discord_channel_id;
+
+        if ($storedChannelId === null) {
+            $this->dupeChLog('info', 'territory resolve null-id', [
+                'runId' => $runId,
+                'territoryId' => $territory->id,
+                'slug' => $territory->slug,
+                'storedChannelId' => 'null',
+                'sectionId' => $region->discord_section_id,
+            ]);
+
+            return $this->createTerritoryChannel(
+                $guild,
+                $territory,
+                $region->discord_section_id,
+                $runId,
+                'null-id',
+            );
         }
 
-        $channel = $guild->channels->get('id', $territory->discord_channel_id);
+        $channel = $guild->channels->get('id', $storedChannelId);
         if (! $this->isTerritoryChannel($channel)) {
             $this->logger()->warning(
-                "Territory {$territory->id} channel {$territory->discord_channel_id} missing; recreating"
+                "[{$runId}] Territory {$territory->id} channel {$storedChannelId} missing; recreating"
             );
+            $this->dupeChLog('warning', 'cache-miss recreate', [
+                'runId' => $runId,
+                'territoryId' => $territory->id,
+                'slug' => $territory->slug,
+                'storedChannelId' => $storedChannelId,
+                'getType' => get_debug_type($channel),
+                'getCreated' => $channel instanceof Channel ? ((bool) $channel->created ? '1' : '0') : 'n/a',
+                'getChannelType' => $channel instanceof Channel ? (string) $channel->type : 'n/a',
+                'sectionId' => $region->discord_section_id,
+            ]);
 
-            return $this->createTerritoryChannel($guild, $territory, $region->discord_section_id);
+            return $this->createTerritoryChannel(
+                $guild,
+                $territory,
+                $region->discord_section_id,
+                $runId,
+                'cache-miss',
+            );
+        }
+
+        $dirtyName = $channel->name !== $territory->slug;
+        $dirtyParent = $channel->parent_id !== $region->discord_section_id;
+        $topic = $this->territoryChannelTopic($territory);
+        $dirtyTopic = $channel->topic !== $topic;
+        $created = (bool) $channel->created;
+
+        // Only log when actionable or suspicious — 45 clean territories/min would drown signal.
+        if ($dirtyName || $dirtyParent || $dirtyTopic || ! $created) {
+            $this->dupeChLog($created ? 'info' : 'warning', 'territory resolve update', [
+                'runId' => $runId,
+                'territoryId' => $territory->id,
+                'slug' => $territory->slug,
+                'channelId' => $channel->id,
+                'storedChannelId' => $storedChannelId,
+                'created' => $created,
+                'type' => $channel->type,
+                'parentId' => $channel->parent_id,
+                'dirtyName' => $dirtyName,
+                'dirtyParent' => $dirtyParent,
+                'dirtyTopic' => $dirtyTopic,
+            ]);
         }
 
         $needsSave = false;
 
-        if ($channel->name !== $territory->slug) {
+        if ($dirtyName) {
             $channel->name = $territory->slug;
             $needsSave = true;
         }
 
-        if ($channel->parent_id !== $region->discord_section_id) {
+        if ($dirtyParent) {
             $channel->parent_id = $region->discord_section_id;
             $needsSave = true;
         }
 
-        $topic = $this->territoryChannelTopic($territory);
-        if ($channel->topic !== $topic) {
+        if ($dirtyTopic) {
             $channel->topic = $topic;
             $needsSave = true;
         }
@@ -466,14 +707,88 @@ class DiscordStructureSyncTask extends Task {
             return resolve($channel);
         }
 
-        return $channel->save();
+        $originalId = (string) $channel->id;
+        $createdBefore = (bool) $channel->created;
+        $saveFields = [
+            'runId' => $runId,
+            'territoryId' => $territory->id,
+            'slug' => $territory->slug,
+            'channelId' => $originalId,
+            'storedChannelId' => $storedChannelId,
+            'created' => $createdBefore,
+            'dirtyName' => $dirtyName,
+            'dirtyParent' => $dirtyParent,
+            'dirtyTopic' => $dirtyTopic,
+            'type' => $channel->type,
+            'parentId' => $channel->parent_id,
+        ];
+
+        if (! $createdBefore) {
+            $this->dupeChLog(
+                'warning',
+                'update-save with created=false (will POST create)',
+                $saveFields,
+            );
+        } else {
+            $this->dupeChLog('info', 'update-save start', $saveFields);
+        }
+
+        return $channel->save()->then(
+            function ($saved) use ($originalId, $runId, $territory, $storedChannelId, $createdBefore) {
+                $resolvedId = $saved instanceof Channel ? (string) $saved->id : 'null';
+                $fields = [
+                    'runId' => $runId,
+                    'territoryId' => $territory->id,
+                    'slug' => $territory->slug,
+                    'originalChannelId' => $originalId,
+                    'resolvedChannelId' => $resolvedId,
+                    'storedChannelId' => $storedChannelId,
+                    'createdBefore' => $createdBefore,
+                    'resolvedCreated' => $saved instanceof Channel ? ((bool) $saved->created) : false,
+                ];
+
+                if ($resolvedId !== $originalId) {
+                    $this->dupeChLog('warning', 'update-save returned different channel id', $fields);
+                } else {
+                    $this->dupeChLog('info', 'update-save settled', $fields);
+                }
+
+                return $saved;
+            },
+            function ($error) use ($originalId, $runId, $territory, $storedChannelId, $createdBefore) {
+                $reason = $error instanceof Throwable ? $error->getMessage() : (string) $error;
+                $this->dupeChLog('error', 'update-save rejected', [
+                    'runId' => $runId,
+                    'territoryId' => $territory->id,
+                    'slug' => $territory->slug,
+                    'channelId' => $originalId,
+                    'storedChannelId' => $storedChannelId,
+                    'createdBefore' => $createdBefore,
+                    'error' => $reason,
+                ]);
+
+                return reject($error instanceof Throwable ? $error : new \RuntimeException($reason));
+            },
+        );
     }
 
     private function createTerritoryChannel(
         Guild $guild,
         Territory $territory,
         string $sectionId,
+        string $runId,
+        string $reason,
     ): PromiseInterface {
+        $this->dupeChLog('info', 'intentional create', [
+            'runId' => $runId,
+            'kind' => 'territory',
+            'entityId' => $territory->id,
+            'slug' => $territory->slug,
+            'sectionId' => $sectionId,
+            'reason' => $reason,
+            'storedChannelId' => $territory->discord_channel_id ?? 'null',
+        ]);
+
         $attributes = [
             'name' => $territory->slug,
             'type' => Channel::TYPE_GUILD_TEXT,
@@ -490,9 +805,33 @@ class DiscordStructureSyncTask extends Task {
 
         $channel = $guild->channels->create($attributes);
 
-        return $channel->save()->then(function (Channel $channel) use ($territory): Channel {
-            $territory->discord_channel_id = $channel->id;
-            $territory->save();
+        return $channel->save()->then(function (Channel $channel) use ($territory, $runId, $reason): Channel {
+            try {
+                $territory->discord_channel_id = $channel->id;
+                $territory->save();
+            } catch (Throwable $error) {
+                $this->dupeChLog('warning', 'intentional create discord ok but db save failed', [
+                    'runId' => $runId,
+                    'kind' => 'territory',
+                    'entityId' => $territory->id,
+                    'slug' => $territory->slug,
+                    'reason' => $reason,
+                    'newChannelId' => $channel->id,
+                    'error' => $error->getMessage(),
+                ]);
+
+                throw $error;
+            }
+
+            $this->dupeChLog('info', 'intentional create persisted', [
+                'runId' => $runId,
+                'kind' => 'territory',
+                'entityId' => $territory->id,
+                'slug' => $territory->slug,
+                'reason' => $reason,
+                'newChannelId' => $channel->id,
+                'dbChannelId' => $territory->discord_channel_id,
+            ]);
 
             return $channel;
         });
@@ -517,13 +856,17 @@ class DiscordStructureSyncTask extends Task {
         return $overwrites;
     }
 
-    private function syncTeamTaskerSubmissionsChannel(Guild $guild, Team $team): PromiseInterface {
-        return $this->doSyncTeamTaskerSubmissionsChannel($guild, $team)->then(
+    private function syncTeamTaskerSubmissionsChannel(
+        Guild $guild,
+        Team $team,
+        string $runId,
+    ): PromiseInterface {
+        return $this->doSyncTeamTaskerSubmissionsChannel($guild, $team, $runId)->then(
             fn () => null,
-            function ($error) use ($team): null {
+            function ($error) use ($team, $runId): null {
                 $reason = $error instanceof Throwable ? $error->getMessage() : (string) $error;
                 $this->logger()->error(
-                    "Failed to sync tasker submissions channel for team {$team->id} ({$team->name}): {$reason}"
+                    "[{$runId}] Failed to sync tasker submissions channel for team {$team->id} ({$team->name}): {$reason}"
                 );
 
                 return null;
@@ -531,10 +874,14 @@ class DiscordStructureSyncTask extends Task {
         );
     }
 
-    private function doSyncTeamTaskerSubmissionsChannel(Guild $guild, Team $team): PromiseInterface {
+    private function doSyncTeamTaskerSubmissionsChannel(
+        Guild $guild,
+        Team $team,
+        string $runId,
+    ): PromiseInterface {
         if ($team->discord_section_id === null) {
             $this->logger()->warning(
-                "Team {$team->id} ({$team->name}) skipped; discord_section_id is not set"
+                "[{$runId}] Team {$team->id} ({$team->name}) skipped; discord_section_id is not set"
             );
 
             return resolve(null);
@@ -543,11 +890,13 @@ class DiscordStructureSyncTask extends Task {
         $section = $guild->channels->get('id', $team->discord_section_id);
         if (! $this->isRegionSection($section)) {
             $this->logger()->warning(
-                "Team {$team->id} ({$team->name}) skipped; section {$team->discord_section_id} missing"
+                "[{$runId}] Team {$team->id} ({$team->name}) skipped; section {$team->discord_section_id} missing"
             );
 
             return resolve(null);
         }
+
+        $createReason = 'null-id';
 
         if ($team->tasker_submissions_discord_channel_id !== null) {
             $channel = $guild->channels->get('id', $team->tasker_submissions_discord_channel_id);
@@ -556,41 +905,86 @@ class DiscordStructureSyncTask extends Task {
             }
 
             $this->logger()->warning(
-                "Team {$team->id} tasker submissions channel {$team->tasker_submissions_discord_channel_id} missing; recreating"
+                "[{$runId}] Team {$team->id} tasker submissions channel {$team->tasker_submissions_discord_channel_id} missing; recreating"
             );
+            $createReason = 'cache-miss';
             $team->tasker_submissions_discord_channel_id = null;
             $team->save();
         }
 
-        return $this->createTaskerSubmissionsChannel($guild, $team, $team->discord_section_id);
+        return $this->createTaskerSubmissionsChannel(
+            $guild,
+            $team,
+            $team->discord_section_id,
+            $runId,
+            $createReason,
+        );
     }
 
     private function createTaskerSubmissionsChannel(
         Guild $guild,
         Team $team,
         string $sectionId,
+        string $runId,
+        string $reason,
     ): PromiseInterface {
+        $this->dupeChLog('info', 'intentional create', [
+            'runId' => $runId,
+            'kind' => 'tasker',
+            'entityId' => $team->id,
+            'name' => 'tasker-submissions',
+            'sectionId' => $sectionId,
+            'reason' => $reason,
+            'storedChannelId' => $team->tasker_submissions_discord_channel_id ?? 'null',
+        ]);
+
         $channel = $guild->channels->create([
             'name' => 'tasker-submissions',
             'type' => Channel::TYPE_GUILD_TEXT,
             'parent_id' => $sectionId,
         ]);
 
-        return $channel->save()->then(function (Channel $channel) use ($team): Channel {
-            $team->tasker_submissions_discord_channel_id = $channel->id;
-            $team->save();
+        return $channel->save()->then(function (Channel $channel) use ($team, $runId, $reason): Channel {
+            try {
+                $team->tasker_submissions_discord_channel_id = $channel->id;
+                $team->save();
+            } catch (Throwable $error) {
+                $this->dupeChLog('warning', 'intentional create discord ok but db save failed', [
+                    'runId' => $runId,
+                    'kind' => 'tasker',
+                    'entityId' => $team->id,
+                    'reason' => $reason,
+                    'newChannelId' => $channel->id,
+                    'error' => $error->getMessage(),
+                ]);
+
+                throw $error;
+            }
+
+            $this->dupeChLog('info', 'intentional create persisted', [
+                'runId' => $runId,
+                'kind' => 'tasker',
+                'entityId' => $team->id,
+                'reason' => $reason,
+                'newChannelId' => $channel->id,
+                'dbChannelId' => $team->tasker_submissions_discord_channel_id,
+            ]);
 
             return $channel;
         });
     }
 
-    private function syncTeamBankScreenshotsChannel(Guild $guild, Team $team): PromiseInterface {
-        return $this->doSyncTeamBankScreenshotsChannel($guild, $team)->then(
+    private function syncTeamBankScreenshotsChannel(
+        Guild $guild,
+        Team $team,
+        string $runId,
+    ): PromiseInterface {
+        return $this->doSyncTeamBankScreenshotsChannel($guild, $team, $runId)->then(
             fn () => null,
-            function ($error) use ($team): null {
+            function ($error) use ($team, $runId): null {
                 $reason = $error instanceof Throwable ? $error->getMessage() : (string) $error;
                 $this->logger()->error(
-                    "Failed to sync bank screenshots channel for team {$team->id} ({$team->name}): {$reason}"
+                    "[{$runId}] Failed to sync bank screenshots channel for team {$team->id} ({$team->name}): {$reason}"
                 );
 
                 return null;
@@ -598,10 +992,14 @@ class DiscordStructureSyncTask extends Task {
         );
     }
 
-    private function doSyncTeamBankScreenshotsChannel(Guild $guild, Team $team): PromiseInterface {
+    private function doSyncTeamBankScreenshotsChannel(
+        Guild $guild,
+        Team $team,
+        string $runId,
+    ): PromiseInterface {
         if ($team->discord_section_id === null) {
             $this->logger()->warning(
-                "Team {$team->id} ({$team->name}) skipped bank screenshots channel; discord_section_id is not set"
+                "[{$runId}] Team {$team->id} ({$team->name}) skipped bank screenshots channel; discord_section_id is not set"
             );
 
             return resolve(null);
@@ -610,11 +1008,13 @@ class DiscordStructureSyncTask extends Task {
         $section = $guild->channels->get('id', $team->discord_section_id);
         if (! $this->isRegionSection($section)) {
             $this->logger()->warning(
-                "Team {$team->id} ({$team->name}) skipped bank screenshots channel; section {$team->discord_section_id} missing"
+                "[{$runId}] Team {$team->id} ({$team->name}) skipped bank screenshots channel; section {$team->discord_section_id} missing"
             );
 
             return resolve(null);
         }
+
+        $createReason = 'null-id';
 
         if ($team->bank_screenshots_discord_channel_id !== null) {
             $channel = $guild->channels->get('id', $team->bank_screenshots_discord_channel_id);
@@ -623,29 +1023,70 @@ class DiscordStructureSyncTask extends Task {
             }
 
             $this->logger()->warning(
-                "Team {$team->id} bank screenshots channel {$team->bank_screenshots_discord_channel_id} missing; recreating"
+                "[{$runId}] Team {$team->id} bank screenshots channel {$team->bank_screenshots_discord_channel_id} missing; recreating"
             );
+            $createReason = 'cache-miss';
             $team->bank_screenshots_discord_channel_id = null;
             $team->save();
         }
 
-        return $this->createBankScreenshotsChannel($guild, $team, $team->discord_section_id);
+        return $this->createBankScreenshotsChannel(
+            $guild,
+            $team,
+            $team->discord_section_id,
+            $runId,
+            $createReason,
+        );
     }
 
     private function createBankScreenshotsChannel(
         Guild $guild,
         Team $team,
         string $sectionId,
+        string $runId,
+        string $reason,
     ): PromiseInterface {
+        $this->dupeChLog('info', 'intentional create', [
+            'runId' => $runId,
+            'kind' => 'bank',
+            'entityId' => $team->id,
+            'name' => 'bank-screenshots',
+            'sectionId' => $sectionId,
+            'reason' => $reason,
+            'storedChannelId' => $team->bank_screenshots_discord_channel_id ?? 'null',
+        ]);
+
         $channel = $guild->channels->create([
             'name' => 'bank-screenshots',
             'type' => Channel::TYPE_GUILD_TEXT,
             'parent_id' => $sectionId,
         ]);
 
-        return $channel->save()->then(function (Channel $channel) use ($team): Channel {
-            $team->bank_screenshots_discord_channel_id = $channel->id;
-            $team->save();
+        return $channel->save()->then(function (Channel $channel) use ($team, $runId, $reason): Channel {
+            try {
+                $team->bank_screenshots_discord_channel_id = $channel->id;
+                $team->save();
+            } catch (Throwable $error) {
+                $this->dupeChLog('warning', 'intentional create discord ok but db save failed', [
+                    'runId' => $runId,
+                    'kind' => 'bank',
+                    'entityId' => $team->id,
+                    'reason' => $reason,
+                    'newChannelId' => $channel->id,
+                    'error' => $error->getMessage(),
+                ]);
+
+                throw $error;
+            }
+
+            $this->dupeChLog('info', 'intentional create persisted', [
+                'runId' => $runId,
+                'kind' => 'bank',
+                'entityId' => $team->id,
+                'reason' => $reason,
+                'newChannelId' => $channel->id,
+                'dbChannelId' => $team->bank_screenshots_discord_channel_id,
+            ]);
 
             return $channel;
         });
@@ -678,5 +1119,64 @@ class DiscordStructureSyncTask extends Task {
     private function isTerritoryChannel(mixed $channel): bool {
         return $channel instanceof Channel
             && $channel->type === Channel::TYPE_GUILD_TEXT;
+    }
+
+    /**
+     * @param  array<string, bool|float|int|string|null>  $fields
+     */
+    private function dupeChLog(string $level, string $event, array $fields = []): void {
+        $parts = ["[DUPE-CH] {$event}"];
+
+        foreach ($fields as $key => $value) {
+            if (is_bool($value)) {
+                $formatted = $value ? '1' : '0';
+            } elseif ($value === null) {
+                $formatted = 'null';
+            } else {
+                $formatted = str_replace(' ', '_', (string) $value);
+            }
+
+            $parts[] = "{$key}={$formatted}";
+        }
+
+        $message = implode(' ', $parts);
+
+        match ($level) {
+            'warning' => $this->logger()->warning($message, $fields),
+            'error' => $this->logger()->error($message, $fields),
+            default => $this->logger()->info($message, $fields),
+        };
+    }
+
+    /**
+     * @param  array<string, bool|float|int|string|null>  $fields
+     */
+    private function dupeChObserveCreatedAfter(
+        PromiseInterface $promise,
+        Channel $channel,
+        string $runId,
+        string $event,
+        array $fields,
+    ): PromiseInterface {
+        return $promise->then(
+            function ($result) use ($channel, $runId, $event, $fields) {
+                $this->dupeChLog('info', $event, array_merge($fields, [
+                    'runId' => $runId,
+                    'createdAfter' => (bool) $channel->created,
+                ]));
+
+                return $result;
+            },
+            function ($error) use ($channel, $runId, $event, $fields) {
+                $reason = $error instanceof Throwable ? $error->getMessage() : (string) $error;
+                $this->dupeChLog('error', "{$event} rejected", array_merge($fields, [
+                    'runId' => $runId,
+                    'createdAfter' => (bool) $channel->created,
+                    'error' => $reason,
+                ]));
+
+                return reject($error instanceof Throwable ? $error : new \RuntimeException($reason));
+            },
+        );
     }
 }

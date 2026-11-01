@@ -197,3 +197,9 @@ Action: pending
 Source: feedback (`/bank` Instructions field)
 Finding: Discord Text Inputs have no disabled/readonly flag. For display-only modal copy (e.g. bank screenshot instructions), use a top-level Text Display component (`Modal::textDisplay`), not a pre-filled paragraph Text Input.
 Why structural: Any modal that should show non-editable content must use Text Display; editable fields stay as Label-wrapped Text Inputs.
+
+### 2026-10-31 — Falsify diagnosis against predicted log evidence
+Action: pending
+Source: feedback (orphan territory channel; missing recreating warning)
+Finding: Locked onto DiscordStructureSyncTask recreate-on-cache-miss because it fit the orphan + DB-still-original symptoms, without checking whether the predicted warning (`channel missing; recreating`) appeared in the production window. The saved debug log showed POST guilds/.../channels with no such warning, falsifying that path. Correct theory required the HTTP create line + absence of the recreate warning.
+Why structural: Before treating a code path as root cause, name the log line(s) that path must emit and verify they exist (or their absence) in the incident window; symptom fit alone is not enough when the path has distinctive logging.
