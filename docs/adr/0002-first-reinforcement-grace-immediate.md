@@ -1,0 +1,3 @@
+# Only the first Reinforcement in Reinforcement grace arrives immediately
+
+Post-Capture Reinforcement grace used to make every shipment in the fifteen-minute window arrive immediately, which let teams stack Defence right after a Capture. We considered keeping all-immediate, removing immediate arrival entirely, or allowing only the first Reinforcement created for that Territory since the current Capture to arrive immediately. We chose the last option so Captains still get one quick top-up after taking a Territory without unlimited stacking; subsequent shipments in the same window wait for the next six-hour event threshold.

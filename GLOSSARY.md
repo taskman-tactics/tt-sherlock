@@ -21,7 +21,7 @@ Whether a Team's Discord role may View a Territory channel. A Team has visibilit
 _Avoid_: channel access, channel permissions (when meaning this eligibility), see the channel
 
 **Territory channel visibility grace**:
-A short keep-alive after a Team still has Territory channel visibility on Discord but no longer meets any visibility criterion. Distinct from a Territory's post-Capture Reinforcement arrival window.
+A short keep-alive after a Team still has Territory channel visibility on Discord but no longer meets any visibility criterion. Distinct from Reinforcement grace.
 _Avoid_: grace period, reinforcement grace (when meaning channel View keep-alive)
 
 **Tasker submissions channel**:
@@ -65,8 +65,12 @@ An Admin grant of Points or Troops to a Team outside Capture, Holding, or Tasker
 _Avoid_: adjust, admin grant, correction (when meaning this award)
 
 **Reinforcement**:
-A shipment of Troops spent by a Captain or Lieutenant to raise a held Territory's Defence. Created as Dispatched (Troops deducted immediately); on arrival becomes Reinforced (Defence raised, clamped to Max) if the Team still holds the Territory, or Returned (Troops refunded) if ownership changed. Arrives on the next six-hour event threshold, or immediately during a Territory's post-Capture grace window.
+A shipment of Troops spent by a Captain or Lieutenant to raise a held Territory's Defence. Created as Dispatched (Troops deducted immediately); on arrival becomes Reinforced (Defence raised, clamped to Max) if the Team still holds the Territory, or Returned (Troops refunded) if ownership changed. Arrives on the next six-hour event threshold, or immediately if it is the first Reinforcement created for that Territory since its current Capture and Reinforcement grace still applies.
 _Avoid_: Fortify, heal, repair, Troops (when meaning the shipment)
+
+**Reinforcement grace**:
+A fifteen-minute window after a Territory's Capture for the holding Team during which the first Reinforcement for that Capture may arrive immediately; later Reinforcements in the same window wait for the next six-hour event threshold. Unused grace expires with the clock. Distinct from Territory channel visibility grace.
+_Avoid_: grace period, capture grace, visibility grace (when meaning this window)
 
 **Desertion**:
 A one-Defence loss on a held Territory at a six-hour Reinforcement threshold when current Defence is above Base and no Submission against that Territory has been approved since the previous threshold. Happens before Reinforcements arrive that threshold; deserted Troops are not returned to the Team. Missed thresholds are resolved in chronological order (each Desertion before Reinforcements due that threshold). Signaled by the TroopsDeserted Game Event.

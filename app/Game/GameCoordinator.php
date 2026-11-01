@@ -645,7 +645,7 @@ class GameCoordinator {
     }
 
     public function reinforcementArrivesAt(Territory $territory, Team $team): Carbon {
-        if ($this->territoryHasReinforcementGrace($territory, $team)) {
+        if ($this->territoryHasImmediateReinforcementGrace($territory, $team)) {
             return now()->subSecond();
         }
 
@@ -914,7 +914,7 @@ class GameCoordinator {
         });
     }
 
-    private function territoryHasReinforcementGrace(Territory $territory, Team $team): bool {
+    private function territoryHasImmediateReinforcementGrace(Territory $territory, Team $team): bool {
         if ((int) $territory->captured_by_team_id !== (int) $team->id) {
             return false;
         }
@@ -931,7 +931,16 @@ class GameCoordinator {
             return false;
         }
 
-        return $capturedAt->greaterThan($now->copy()->subMinutes(self::REINFORCEMENT_GRACE_MINUTES));
+        if (! $capturedAt->greaterThan($now->copy()->subMinutes(self::REINFORCEMENT_GRACE_MINUTES))) {
+            return false;
+        }
+
+        // Called before insert (preview and create attrs), so zero priors = first.
+        return ! Reinforcement::query()
+            ->where('territory_id', $territory->id)
+            ->where('team_id', $team->id)
+            ->where('created_at', '>=', $capturedAt)
+            ->exists();
     }
 
     private function nextReinforcementThreshold(Carbon $after): Carbon {

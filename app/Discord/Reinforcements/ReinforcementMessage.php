@@ -12,9 +12,17 @@ class ReinforcementMessage {
         string $territoryName,
         Carbon $arrivesAt,
     ): string {
-        $arrivesAtMarkup = '<t:'.$arrivesAt->getTimestamp().':R>';
+        $arrival = self::arrivalPhrase($arrivesAt);
 
-        return "<@{$playerDiscordId}>, of the <@&{$teamRoleId}>, has sent reinforcements to defend {$territoryName}. Those troops will arrive {$arrivesAtMarkup}.";
+        return "<@{$playerDiscordId}>, of the <@&{$teamRoleId}>, has sent reinforcements to defend {$territoryName}. Those troops will arrive {$arrival}.";
+    }
+
+    public static function arrivalPhrase(Carbon $arrivesAt): string {
+        if ($arrivesAt->lessThanOrEqualTo(now())) {
+            return 'immediately';
+        }
+
+        return '<t:'.$arrivesAt->getTimestamp().':R>';
     }
 
     public static function reinforced(

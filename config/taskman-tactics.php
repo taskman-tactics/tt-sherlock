@@ -13,8 +13,8 @@ return [
     |--------------------------------------------------------------------------
     |
     | Contest start time (UTC). Reinforcement arrival thresholds are every
-    | six hours from this instant, unless a territory is in its capture grace
-    | window.
+    | six hours from this instant, unless a Territory's first Reinforcement
+    | since Capture falls in Reinforcement grace.
     |
     */
 

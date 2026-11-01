@@ -2,6 +2,7 @@
 
 namespace App\SlashCommands;
 
+use App\Discord\Reinforcements\ReinforcementMessage;
 use App\Enums\PlayerRank;
 use App\Game\Exceptions\InsufficientTroops;
 use App\Game\Exceptions\TerritoryNotHeld;
@@ -172,11 +173,11 @@ class ReinforceCommand extends SlashCommand {
             return $this->ephemeral($interaction, 'Failed to dispatch reinforcements. Please try again.');
         }
 
-        $arrivesAtMarkup = '<t:'.$reinforcement->arrives_at->getTimestamp().':R>';
+        $arrival = ReinforcementMessage::arrivalPhrase($reinforcement->arrives_at);
 
         return $this->ephemeral(
             $interaction,
-            "Reinforcements dispatched to {$territory->name}. Size {$reinforcement->size} ({$reinforcement->troops} troops). Arrives {$arrivesAtMarkup}.",
+            "Reinforcements dispatched to {$territory->name}. Size {$reinforcement->size} ({$reinforcement->troops} troops). Arrives {$arrival}.",
         );
     }
 
@@ -187,14 +188,14 @@ class ReinforceCommand extends SlashCommand {
         int $remaining,
         Carbon $arrivesAt,
     ): string {
-        $arrivesAtMarkup = '<t:'.$arrivesAt->getTimestamp().':R>';
+        $arrival = ReinforcementMessage::arrivalPhrase($arrivesAt);
         $projected = (int) $territory->current_hitpoints + $size;
         $max = (int) $territory->max_hitpoints;
 
         $lines = [
             "Dispatch **{$size}** reinforcements to **{$territory->name}**.",
             "Cost: **{$cost}** troops. Your team will have **{$remaining}** troops left.",
-            "Troops arrive {$arrivesAtMarkup}.",
+            "Troops arrive {$arrival}.",
         ];
 
         if ($projected > $max) {
