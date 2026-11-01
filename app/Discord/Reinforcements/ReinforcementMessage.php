@@ -14,7 +14,7 @@ class ReinforcementMessage {
     ): string {
         $arrivesAtMarkup = '<t:'.$arrivesAt->getTimestamp().':R>';
 
-        return "<@{$playerDiscordId}>, of the <@&{$teamRoleId}>, has sent {$reinforcementSize} reinforcements to defend {$territoryName}. Those troops will arrive {$arrivesAtMarkup}.";
+        return "<@{$playerDiscordId}>, of the <@&{$teamRoleId}>, has sent reinforcements to defend {$territoryName}. Those troops will arrive {$arrivesAtMarkup}.";
     }
 
     public static function reinforced(
