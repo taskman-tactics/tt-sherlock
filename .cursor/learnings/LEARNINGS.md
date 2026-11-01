@@ -203,3 +203,9 @@ Action: pending
 Source: feedback (orphan territory channel; missing recreating warning)
 Finding: Locked onto DiscordStructureSyncTask recreate-on-cache-miss because it fit the orphan + DB-still-original symptoms, without checking whether the predicted warning (`channel missing; recreating`) appeared in the production window. The saved debug log showed POST guilds/.../channels with no such warning, falsifying that path. Correct theory required the HTTP create line + absence of the recreate warning.
 Why structural: Before treating a code path as root cause, name the log line(s) that path must emit and verify they exist (or their absence) in the incident window; symptom fit alone is not enough when the path has distinctive logging.
+
+### 2026-11-01 — Separate armed-state probes from detonation probes
+Action: pending
+Source: feedback (channel-bug.log; “happening a lot more often” after DUPE-CH deploy)
+Finding: Logged `territory resolve update` whenever `created=false`, even with all dirty flags clear and no `save()`. Production showed created=0 on all 45 territories every minute (424 warnings) with zero `update-save` / intentional-create lines — the bomb was armed, not firing. That steady-state warning flood looked like the bug accelerating and drowned the detonation signal.
+Why structural: For sticky bad state that only hurts when another condition trips, log arming once (or sample) and log separately at the action that detonates (here: `save()` with `created=false`).

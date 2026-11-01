@@ -326,6 +326,9 @@ class DiscordStructureSyncTask extends Task {
             return resolve(null);
         }
 
+        // DiscordPHP short-circuits setOverwrite/setPermissions when created=false.
+        $this->ensureExistingChannelMarkedCreated($channel);
+
         $createdBefore = (bool) $channel->created;
         $op = $existing instanceof Overwrite ? 'setOverwrite' : 'setPermissions';
 
@@ -390,6 +393,9 @@ class DiscordStructureSyncTask extends Task {
             return resolve(null);
         }
 
+        // DiscordPHP short-circuits setOverwrite when created=false.
+        $this->ensureExistingChannelMarkedCreated($channel);
+
         $existing->allow->view_channel = false;
 
         if ($this->overwriteIsEmpty($existing)) {
@@ -404,7 +410,19 @@ class DiscordStructureSyncTask extends Task {
                 'denyBitwise' => (string) $existing->deny->bitwise,
             ]);
 
-            return $channel->overwrites->delete($existing)->then(
+            // DiscordPHP aliases Overwrite::$created to Channel::$created for
+            // overwrites loaded from the gateway. Repository delete() sets
+            // $part->created = false, which would poison the channel and turn
+            // the next topic save into a POST create. Delete a detached copy
+            // that does not share that reference.
+            $detached = $channel->overwrites->create([
+                'id' => $existing->id,
+                'type' => $existing->type,
+                'allow' => $existing->allow->bitwise,
+                'deny' => $existing->deny->bitwise,
+            ], true);
+
+            return $channel->overwrites->delete($detached)->then(
                 function ($result) use ($channel, $role, $runId, $territoryId, $createdBefore) {
                     $createdAfter = (bool) $channel->created;
                     $fields = [
@@ -509,6 +527,17 @@ class DiscordStructureSyncTask extends Task {
             && (string) $overwrite->deny->bitwise === '0';
     }
 
+    /**
+     * DiscordPHP may leave Channel::$created false after an overwrite delete
+     * aliases that flag. Existing guild channels must be marked created so
+     * save()/setOverwrite() PATCH/PUT instead of treating them as new parts.
+     */
+    private function ensureExistingChannelMarkedCreated(Channel $channel): void {
+        if ($channel->id !== null && ! $channel->created) {
+            $channel->created = true;
+        }
+    }
+
     private function syncRegion(Guild $guild, Region $region, string $runId): PromiseInterface {
         return $this->doSyncRegion($guild, $region, $runId)->then(
             fn () => null,
@@ -540,6 +569,7 @@ class DiscordStructureSyncTask extends Task {
         }
 
         $section->name = $region->name;
+        $this->ensureExistingChannelMarkedCreated($section);
 
         return $section->save();
     }
@@ -667,17 +697,17 @@ class DiscordStructureSyncTask extends Task {
         $dirtyParent = $channel->parent_id !== $region->discord_section_id;
         $topic = $this->territoryChannelTopic($territory);
         $dirtyTopic = $channel->topic !== $topic;
-        $created = (bool) $channel->created;
 
-        // Only log when actionable or suspicious — 45 clean territories/min would drown signal.
-        if ($dirtyName || $dirtyParent || $dirtyTopic || ! $created) {
-            $this->dupeChLog($created ? 'info' : 'warning', 'territory resolve update', [
+        // Log only when a save is about to happen — created=false with no dirty
+        // flags is armed state, not a detonation (would drown signal every minute).
+        if ($dirtyName || $dirtyParent || $dirtyTopic) {
+            $this->dupeChLog('info', 'territory resolve update', [
                 'runId' => $runId,
                 'territoryId' => $territory->id,
                 'slug' => $territory->slug,
                 'channelId' => $channel->id,
                 'storedChannelId' => $storedChannelId,
-                'created' => $created,
+                'created' => (bool) $channel->created,
                 'type' => $channel->type,
                 'parentId' => $channel->parent_id,
                 'dirtyName' => $dirtyName,
@@ -708,6 +738,8 @@ class DiscordStructureSyncTask extends Task {
         }
 
         $originalId = (string) $channel->id;
+        $createdBeforeHeal = (bool) $channel->created;
+        $this->ensureExistingChannelMarkedCreated($channel);
         $createdBefore = (bool) $channel->created;
         $saveFields = [
             'runId' => $runId,
@@ -716,6 +748,7 @@ class DiscordStructureSyncTask extends Task {
             'channelId' => $originalId,
             'storedChannelId' => $storedChannelId,
             'created' => $createdBefore,
+            'createdBeforeHeal' => $createdBeforeHeal,
             'dirtyName' => $dirtyName,
             'dirtyParent' => $dirtyParent,
             'dirtyTopic' => $dirtyTopic,
