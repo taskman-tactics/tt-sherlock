@@ -57,7 +57,7 @@ A Team's contest score. Changed by Capture awards, Holding awards, and Manual aw
 _Avoid_: score, XP, credits, Troops
 
 **Troops**:
-A Team resource earned when a Tasker Submission is approved, and also changed by Manual awards. Distinct from Points; spent by Captains and Lieutenants to dispatch Reinforcements.
+A Team resource earned when a Tasker Submission is approved, and also changed by Manual awards. Distinct from Points; spent by Captains and Lieutenants to dispatch Reinforcements, and spent when an Admin approves a Submission whose Modifiers carry a troop cost.
 _Avoid_: Points, soldiers, Reinforcement (when meaning the Team balance itself)
 
 **Manual award**:
@@ -85,7 +85,7 @@ The combat resolution of an approved Submission against a Territory's Defence, u
 _Avoid_: hit, strike, damage roll (unless describing a chip to Defence)
 
 **Modifier**:
-A named bonus that can be attached to a Submission; when the Submission is approved, each attached Modifier’s additional roll is included in the Attack.
+A named bonus that can be attached to a Submission; when the Submission is approved, each attached Modifier’s additional roll is included in the Attack. A Modifier may optionally cost Troops (deducted from the Team at approval) and/or raise the Attack’s minimum roll for non–machine-gun Tasks.
 _Avoid_: buff, bonus, perk (when meaning this entity)
 
 **Task**:

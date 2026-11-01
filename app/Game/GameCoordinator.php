@@ -343,6 +343,23 @@ class GameCoordinator {
 
             $this->ensureNotHeldByTeam($lockedSubmission, $lockedTerritory, $team);
 
+            /** @var Team $lockedTeam */
+            $lockedTeam = Team::query()
+                ->lockForUpdate()
+                ->findOrFail($team->id);
+
+            $modifierTroopCost = (int) $lockedSubmission->modifiers->sum('troops_cost');
+            $availableTroops = (int) $lockedTeam->troops;
+
+            if ($availableTroops < $modifierTroopCost) {
+                throw new InsufficientTroops($lockedTeam, $modifierTroopCost, $availableTroops);
+            }
+
+            if ($modifierTroopCost > 0) {
+                $lockedTeam->decrement('troops', $modifierTroopCost);
+                $lockedTeam->refresh();
+            }
+
             $defenceBefore = (int) $lockedTerritory->current_hitpoints;
             $captured = $this->shouldCapture($attack, $defenceBefore, $lockedSubmission->task->strategy);
             $previousTeam = null;
@@ -353,7 +370,7 @@ class GameCoordinator {
                     ? Team::query()->find($previousTeamId)
                     : null;
 
-                $lockedTerritory->captured_by_team_id = $team->id;
+                $lockedTerritory->captured_by_team_id = $lockedTeam->id;
                 $lockedTerritory->captured_at = now();
                 $lockedTerritory->current_hitpoints = (int) $lockedTerritory->base_hitpoints;
                 $lockedTerritory->save();
@@ -379,16 +396,16 @@ class GameCoordinator {
 
             if ($captured) {
                 $pointsAwarded = $this->awardPointsForCapturingTerritory(
-                    $team,
+                    $lockedTeam,
                     $lockedTerritory,
                     $lockedSubmission,
                     $admin,
                 );
-                $team->refresh();
+                $lockedTeam->refresh();
 
                 event(new TerritoryCaptured(
                     territory: $lockedTerritory,
-                    team: $team,
+                    team: $lockedTeam,
                     submission: $lockedSubmission,
                     attack: $attack,
                     defenceBefore: $defenceBefore,
@@ -881,7 +898,7 @@ class GameCoordinator {
     private function failChip(AttackSimulation $attack, ?TaskStrategy $strategy): int {
         return match ($strategy) {
             TaskStrategy::MachineGun => max(0, $attack->main->actual),
-            default => max(1, $attack->main->minimum),
+            default => max(1, $attack->minimumTotal),
         };
     }
 }

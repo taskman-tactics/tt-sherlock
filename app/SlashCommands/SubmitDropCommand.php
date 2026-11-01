@@ -6,6 +6,7 @@ use App\Enums\Discord\KnownRole;
 use App\Enums\PlayerType;
 use App\Enums\SubmissionStatus;
 use App\Enums\TaskTier;
+use App\Game\Exceptions\InsufficientTroops;
 use App\Game\Exceptions\InvalidPlayerType;
 use App\Game\Exceptions\InvalidSubmissionStatus;
 use App\Game\Exceptions\InvalidTaskerSubmissionPassive;
@@ -373,6 +374,11 @@ class SubmitDropCommand extends SlashCommand {
                     return $this->ephemeralFollowUp(
                         $interaction,
                         'This territory is already held by the submitter\'s team. The submission was left pending.',
+                    );
+                } catch (InsufficientTroops $error) {
+                    return $this->ephemeralFollowUp(
+                        $interaction,
+                        "This team needs {$error->required} troops for the attached modifiers but only has {$error->available}.",
                     );
                 } catch (Throwable $error) {
                     $this->logger()->error("Failed to review submission #{$submissionId}: {$error->getMessage()}");

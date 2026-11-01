@@ -16,7 +16,9 @@ class ModifierFactory extends Factory {
         return [
             'label' => fake()->unique()->words(2, true),
             'description' => fake()->optional()->sentence(),
-            'additional_roll' => fake()->optional()->bothify('1d##'),
+            'additional_roll' => fake()->bothify('1d##'),
+            'troops_cost' => fake()->numberBetween(0, 20),
+            'impacts_minimum' => fake()->boolean(20),
         ];
     }
 }

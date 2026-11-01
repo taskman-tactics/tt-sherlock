@@ -72,10 +72,14 @@ class SubmissionMessage {
         if ($submission->modifiers->isNotEmpty()) {
             $lines[] = '**Modifiers:**';
             foreach ($submission->modifiers as $modifier) {
-                $description = filled($modifier->description)
-                    ? " _({$modifier->description})_"
-                    : '';
-                $lines[] = "- {$modifier->label}{$description}";
+                $impactsMinimum = $modifier->impacts_minimum ? '*' : '';
+                $line = "- {$modifier->label}{$impactsMinimum}";
+
+                if (filled($modifier->description)) {
+                    $line .= " - {$modifier->description}";
+                }
+
+                $lines[] = $line;
             }
         }
 

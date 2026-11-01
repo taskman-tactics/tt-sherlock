@@ -64,7 +64,10 @@ class AttackSimulator {
 
         foreach ($simulatedModifiers as $simulatedModifier) {
             $actualTotal += $simulatedModifier->roll->actual;
-            $minimumTotal += $simulatedModifier->roll->minimum;
+
+            if ($simulatedModifier->modifier->impacts_minimum) {
+                $minimumTotal += $simulatedModifier->roll->minimum;
+            }
         }
 
         return new AttackSimulation(

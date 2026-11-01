@@ -50,9 +50,14 @@ class AddModifierCommand extends SlashCommand {
         }
 
         $options = $modifiers->map(function (Modifier $modifier) {
-            $label = Str::limit($modifier->label, 100);
+            $impactsMinimum = $modifier->impacts_minimum ? '*' : '';
+            $label = "{$modifier->label}{$impactsMinimum} ({$modifier->additional_roll})";
 
-            return Option::new($label, (string) $modifier->id);
+            if ((int) $modifier->troops_cost > 0) {
+                $label .= " - {$modifier->troops_cost} troops";
+            }
+
+            return Option::new(Str::limit($label, 100), (string) $modifier->id);
         })->all();
 
         $this->modal('Add modifier', $interaction)
