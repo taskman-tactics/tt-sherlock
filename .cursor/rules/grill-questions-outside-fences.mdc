@@ -1,0 +1,12 @@
+---
+description: Grill/interview rounds stay in normal chat, never fenced code blocks
+alwaysApply: true
+---
+
+# Grill questions outside fences
+
+When running a grilling / design-interview round (❓ / ➡️ questions):
+
+- Put the round in the **normal chat message body** (bold, lists, horizontal rules OK).
+- **Never** wrap the round in a markdown fenced code/pre block.
+- Do **not** edit the upstream `grilling` skill to enforce this — that file can be overwritten on external update. This workspace rule is the source of truth.

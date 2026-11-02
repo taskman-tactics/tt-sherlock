@@ -2,6 +2,7 @@
 
 namespace App\Game\Combat;
 
+use App\Enums\TaskStrategy;
 use App\Models\Modifier;
 use App\Models\Task;
 use App\OpenDice\DiceRoller;
@@ -76,6 +77,72 @@ class AttackSimulator {
             actualTotal: $actualTotal,
             minimumTotal: $minimumTotal,
         );
+    }
+
+    /**
+     * @param  Collection<int, Modifier>|iterable<int, Modifier>  $modifiers
+     */
+    public function forecast(
+        Task $task,
+        iterable $modifiers,
+        int $currentDefence,
+        ?int $samples = null,
+    ): AttackStatistics {
+        $samples ??= (int) config('taskman-tactics.attack_statistics_samples');
+
+        if ($samples < 1) {
+            throw new InvalidArgumentException('Attack Statistics sample size must be at least 1.');
+        }
+
+        $modifierList = $modifiers instanceof Collection
+            ? $modifiers
+            : collect($modifiers);
+
+        $rollSum = 0;
+        $captures = 0;
+        $failureCount = 0;
+        $chipSum = 0;
+
+        for ($i = 0; $i < $samples; $i++) {
+            $attack = $this->simulate($task, $modifierList);
+            $rollSum += $attack->actualTotal;
+
+            if ($this->shouldCapture($attack, $currentDefence, $task->strategy)) {
+                $captures++;
+
+                continue;
+            }
+
+            $failureCount++;
+            $chipSum += $this->failChip($attack, $task->strategy);
+        }
+
+        return new AttackStatistics(
+            averageRoll: $rollSum / $samples,
+            captureChance: $captures / $samples,
+            averageChipOnFailure: $failureCount > 0 ? $chipSum / $failureCount : null,
+            samples: $samples,
+            currentDefence: $currentDefence,
+        );
+    }
+
+    public function shouldCapture(
+        AttackSimulation $attack,
+        int $currentDefence,
+        ?TaskStrategy $strategy,
+    ): bool {
+        if ($attack->actualTotal >= $currentDefence) {
+            return true;
+        }
+
+        return $this->failChip($attack, $strategy) >= $currentDefence;
+    }
+
+    public function failChip(AttackSimulation $attack, ?TaskStrategy $strategy): int {
+        return match ($strategy) {
+            TaskStrategy::MachineGun => max(0, $attack->main->actual),
+            default => max(1, $attack->minimumTotal),
+        };
     }
 
     private function toSimulatedRoll(RollResult $result): SimulatedRoll {

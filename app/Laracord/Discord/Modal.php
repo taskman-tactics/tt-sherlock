@@ -7,7 +7,6 @@ use Discord\Builders\Components\Checkbox;
 use Discord\Builders\Components\ComponentObject;
 use Discord\Builders\Components\FileUpload;
 use Discord\Builders\Components\Label;
-use Discord\Builders\Components\StringSelect;
 use Discord\Builders\Components\TextDisplay;
 use Discord\Builders\Components\TextInput;
 use Exception;
@@ -145,15 +144,21 @@ class Modal extends LaracordModal {
         ?string $placeholder = null,
         ?bool $required = null,
     ): self {
-        $this->components[] = Label::new(
-            $label,
-            StringSelect::new($key ?? Str::camel($label))
-                ->setMinValues($minValues)
-                ->setMaxValues($maxValues)
-                ->setPlaceholder($placeholder)
-                ->setOptions($options)
-                ->setRequired($required),
-        )->setDescription($description);
+        // Modal string selects default to required=true on Discord. Optional selects
+        // (min_values 0) must send required:false — our StringSelect emits that;
+        // DiscordPHP's does not.
+        if ($required === null && $minValues === 0) {
+            $required = false;
+        }
+
+        $select = StringSelect::new($key ?? Str::camel($label))
+            ->setMinValues($minValues)
+            ->setMaxValues($maxValues)
+            ->setPlaceholder($placeholder)
+            ->setOptions($options)
+            ->setRequired($required);
+
+        $this->components[] = Label::new($label, $select)->setDescription($description);
 
         return $this;
     }

@@ -209,3 +209,15 @@ Action: pending
 Source: feedback (channel-bug.log; “happening a lot more often” after DUPE-CH deploy)
 Finding: Logged `territory resolve update` whenever `created=false`, even with all dirty flags clear and no `save()`. Production showed created=0 on all 45 territories every minute (424 warnings) with zero `update-save` / intentional-create lines — the bomb was armed, not firing. That steady-state warning flood looked like the bug accelerating and drowned the detonation signal.
 Why structural: For sticky bad state that only hurts when another condition trips, log arming once (or sample) and log separately at the action that detonates (here: `save()` with `created=false`).
+
+### 2026-11-02 — Grill questions must not be wrapped in a fenced code block
+Action: applied
+Source: feedback (`/grill-with-docs` /simulate)
+Finding: Presenting a grilling round inside a markdown ` ``` ` fence made the questions awkward to read and answer; the user had to ask for them “outside markdown.” Grill rounds belong in normal chat message body (headings/bold/emoji OK), never as a single fenced code/pre block. Do **not** edit the upstream `grilling` skill (external updates overwrite it); enforce via an always-applied workspace rule instead.
+Why structural: Standing communication preference for interview/grill UX — fenced blocks are for code, not for questions the user must reply to; local rules survive skill updates. Recorded as always-applied rule `.cursor/rules/grill-questions-outside-fences.mdc`.
+
+### 2026-11-02 — Discord modal optional selects need required:false; DiscordPHP cannot emit it
+Action: pending
+Source: incident (`/simulate` COMPONENT_REQUIRED_ZERO_MIN_VALUES on Karamja)
+Finding: Discord modal string selects default `required` to true, so `min_values: 0` requires an explicit `required: false`. DiscordPHP `SelectMenu::jsonSerialize()` only ever emits `required: true` (via `isset`) and never false. Use `App\Laracord\Discord\StringSelect`, which adds `required: false` when optional; `Modal::stringSelect` infers optional from `minValues === 0`.
+Why structural: Optional modal multi-selects need a serialization workaround until DiscordPHP emits `required: false`.

@@ -6,10 +6,8 @@ use App\Enums\PlayerType;
 use App\Enums\PointsAwardReason;
 use App\Enums\ReinforcementStatus;
 use App\Enums\SubmissionStatus;
-use App\Enums\TaskStrategy;
 use App\Enums\TaskTier;
 use App\Enums\TroopsAwardReason;
-use App\Game\Combat\AttackSimulation;
 use App\Game\Combat\AttackSimulator;
 use App\Game\Events\AttackFailed;
 use App\Game\Events\PointsAwarded;
@@ -362,7 +360,11 @@ class GameCoordinator {
             }
 
             $defenceBefore = (int) $lockedTerritory->current_hitpoints;
-            $captured = $this->shouldCapture($attack, $defenceBefore, $lockedSubmission->task->strategy);
+            $captured = $this->attackSimulator->shouldCapture(
+                $attack,
+                $defenceBefore,
+                $lockedSubmission->task->strategy,
+            );
             $previousTeam = null;
 
             if ($captured) {
@@ -379,7 +381,7 @@ class GameCoordinator {
                 $defenceReducedBy = null;
                 $defenceAfter = (int) $lockedTerritory->current_hitpoints;
             } else {
-                $chip = $this->failChip($attack, $lockedSubmission->task->strategy);
+                $chip = $this->attackSimulator->failChip($attack, $lockedSubmission->task->strategy);
                 $lockedTerritory->current_hitpoints = $defenceBefore - $chip;
                 $lockedTerritory->save();
 
@@ -1025,24 +1027,5 @@ class GameCoordinator {
         $submission->loadMissing('task.activity.territory');
 
         return $submission->task->activity->territory;
-    }
-
-    private function shouldCapture(
-        AttackSimulation $attack,
-        int $currentDefence,
-        ?TaskStrategy $strategy,
-    ): bool {
-        if ($attack->actualTotal >= $currentDefence) {
-            return true;
-        }
-
-        return $this->failChip($attack, $strategy) >= $currentDefence;
-    }
-
-    private function failChip(AttackSimulation $attack, ?TaskStrategy $strategy): int {
-        return match ($strategy) {
-            TaskStrategy::MachineGun => max(0, $attack->main->actual),
-            default => max(1, $attack->minimumTotal),
-        };
     }
 }

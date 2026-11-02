@@ -92,6 +92,10 @@ _Avoid_: hold points, occupancy points, tick points
 The combat resolution of an approved Submission against a Territory's Defence, using the Task's attack roll plus any Modifier rolls on that Submission.
 _Avoid_: hit, strike, damage roll (unless describing a chip to Defence)
 
+**Attack Statistics**:
+A read-only Monte Carlo estimate of Attack outcomes for a chosen Task and optional Modifiers against a Territory's current Defence. Produced by `/simulate` in a Territory channel; creates no Submission and has no side effects.
+_Avoid_: Attack (when meaning the preview), simulation results, combat preview
+
 **Modifier**:
 A named bonus that can be attached to a Submission; when the Submission is approved, each attached Modifier’s additional roll is included in the Attack. A Modifier may optionally cost Troops (deducted from the Team at approval) and/or raise the Attack’s minimum roll for non–machine-gun Tasks.
 _Avoid_: buff, bonus, perk (when meaning this entity)
