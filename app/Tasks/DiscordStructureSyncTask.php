@@ -166,6 +166,9 @@ class DiscordStructureSyncTask extends Task {
                 $channelIds[$channelId] = true;
             }
 
+            // honestly this is bad but I just cba
+            $channelIds['1565766219108188302'] = true;
+
             $access[$team->discord_role_id] = [
                 'team_id' => (int) $team->id,
                 'channel_ids' => array_keys($channelIds),
