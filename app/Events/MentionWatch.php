@@ -17,7 +17,7 @@ use Throwable;
 class MentionWatch extends Event {
     protected $handler = WebSocketEvent::MESSAGE_CREATE;
 
-    protected $enabled = true;
+    protected $enabled = false;
 
     public function handle(Message $message, Discord $discord): void {
         $targetServerId = KnownServer::default()->getId();
