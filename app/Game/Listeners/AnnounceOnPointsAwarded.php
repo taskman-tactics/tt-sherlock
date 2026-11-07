@@ -14,6 +14,8 @@ class AnnounceOnPointsAwarded {
             return;
         }
 
+        return;
+
         $this->postToTerritoryChannel(
             $event->territory,
             HoldingAwardMessage::territoryChannel(

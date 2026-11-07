@@ -48,6 +48,7 @@ class CombatOutcomeMessage {
             ? " from <@&{$previousTeamRoleId}>"
             : '';
 
+        return "<@&{$teamRoleId}> has captured {$territoryName}{$from}!";
         return "<@&{$teamRoleId}> has captured {$territoryName}{$from}! (+{$pointsAwarded} points)";
     }
 }
