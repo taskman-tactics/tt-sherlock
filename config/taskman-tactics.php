@@ -44,18 +44,6 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Attack Statistics
-    |--------------------------------------------------------------------------
-    |
-    | Sample size for `/simulate` Monte Carlo Attack Statistics. Changing this
-    | requires a bot restart so the slash command description stays in sync.
-    |
-    */
-
-    'attack_statistics_samples' => (int) env('ATTACK_STATISTICS_SAMPLES', 10000),
-
-    /*
-    |--------------------------------------------------------------------------
     | Default Server
     |--------------------------------------------------------------------------
     |

@@ -93,8 +93,20 @@ The combat resolution of an approved Submission against a Territory's Defence, u
 _Avoid_: hit, strike, damage roll (unless describing a chip to Defence)
 
 **Attack Statistics**:
-A read-only Monte Carlo estimate of Attack outcomes for a chosen Task and optional Modifiers against a Territory's current Defence. Produced by `/simulate` in a Territory channel; creates no Submission and has no side effects.
-_Avoid_: Attack (when meaning the preview), simulation results, combat preview
+An exact read-only forecast of Attack outcomes for a chosen Task and optional Modifiers against a Territory's current Defence, computed over every Permutation of the Task's attack roll and the Modifier rolls together. Produced by `/simulate` in a Territory channel; creates no Submission and has no side effects.
+_Avoid_: Attack (when meaning the preview), simulation results, combat preview, samples (Attack Statistics are exact, not sampled)
+
+**Permutation**:
+One ordered assignment of a face to every die a roll throws, including dice later dropped by a keep rule. `2d6` has 36 Permutations; `3d12kh` has 1,728. Every Permutation is equally likely.
+_Avoid_: combination, sample, outcome (when meaning one face assignment)
+
+**Roll Distribution**:
+Every distinct total a roll can produce, each with how many Permutations land on it and the resulting probability, plus the total number of Permutations and the Minimum roll.
+_Avoid_: histogram, odds table, simulation
+
+**Minimum roll**:
+The lowest total among all Permutations of a roll. An Attack's fail-chip floor (for non–machine-gun Tasks) is the Task's Minimum roll plus the Minimum roll of each Modifier that raises the minimum.
+_Avoid_: structural minimum, floor roll
 
 **Modifier**:
 A named bonus that can be attached to a Submission; when the Submission is approved, each attached Modifier’s additional roll is included in the Attack. A Modifier may optionally cost Troops (deducted from the Team at approval) and/or raise the Attack’s minimum roll for non–machine-gun Tasks.

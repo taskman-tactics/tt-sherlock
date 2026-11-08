@@ -18,7 +18,7 @@ class AttackStatisticsMessage {
             ->field('Avg. Damage', number_format($stats->averageRoll, 2, '.', ''))
             ->field('Capture', self::percent($stats->captureChance))
             ->field('Chip Damage', self::chipDamage($stats))
-            ->footerText("Based on {$stats->samples} samples");
+            ->footerText('Based on all '.number_format($stats->permutations).' possible permutations');
     }
 
     private static function chipDamage(AttackStatistics $stats): string {

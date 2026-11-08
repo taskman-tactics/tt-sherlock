@@ -40,6 +40,44 @@ final class Roll {
      */
     public static function evaluate(string $formula, array $ctx = [], ?callable $defaultRand = null): RollResult {
         $rand = $ctx['rand'] ?? $defaultRand;
+        $parsed = self::resolve($formula, $ctx);
+
+        $dice = [];
+        $modifiers = [];
+        $modifier = 0;
+        $total = 0;
+
+        foreach ($parsed->terms as $term) {
+            if (($term['kind'] ?? null) === 'flat') {
+                $value = (int) $term['value'];
+                $modifiers[] = $value;
+                $modifier += $value;
+                $total += $value;
+
+                continue;
+            }
+
+            $group = self::rollGroup($term, $rand);
+            $total += $group['total'];
+            $dice[] = $group;
+        }
+
+        return new RollResult(
+            formula: $parsed->source,
+            dice: $dice,
+            modifier: $modifier,
+            modifiers: $modifiers,
+            total: $total,
+            tag: $parsed->tag,
+        );
+    }
+
+    /**
+     * Parse a formula and fold the roll context (advantage, bonuses) into its terms.
+     *
+     * @param  array{advantage?: string, bonuses?: list<int|string>, tags?: iterable<mixed>}  $ctx
+     */
+    public static function resolve(string $formula, array $ctx = []): ParsedFormula {
         $parsed = Formula::parse($formula, ['tags' => $ctx['tags'] ?? null]);
         $terms = $parsed->terms;
 
@@ -72,34 +110,50 @@ final class Roll {
             Formula::assertRollable($terms);
         }
 
-        $dice = [];
-        $modifiers = [];
-        $modifier = 0;
-        $total = 0;
-
-        foreach ($terms as $term) {
-            if (($term['kind'] ?? null) === 'flat') {
-                $value = (int) $term['value'];
-                $modifiers[] = $value;
-                $modifier += $value;
-                $total += $value;
-
-                continue;
-            }
-
-            $group = self::rollGroup($term, $rand);
-            $total += $group['total'];
-            $dice[] = $group;
-        }
-
-        return new RollResult(
-            formula: $parsed->source,
-            dice: $dice,
-            modifier: $modifier,
-            modifiers: $modifiers,
-            total: $total,
+        return new ParsedFormula(
+            source: $parsed->source,
+            terms: $terms,
             tag: $parsed->tag,
         );
+    }
+
+    /**
+     * Apply a dice group's keep rule or bound to faces already rolled for it.
+     *
+     * @param  DiceTerm  $term
+     * @param  list<int>  $faces
+     * @return array{results: list<int>, keptFlags: list<bool>, kept: list<int>, soleDie: int|null}
+     */
+    public static function selectKept(array $term, array $faces): array {
+        if (isset($term['bound'])) {
+            return self::applyBound($faces, $term['bound']);
+        }
+
+        $keep = $term['keep'] ?? null;
+
+        if ($keep === null) {
+            return [
+                'results' => $faces,
+                'keptFlags' => array_fill(0, count($faces), true),
+                'kept' => $faces,
+                'soleDie' => count($faces) === 1 ? $faces[0] : null,
+            ];
+        }
+
+        $flags = array_fill(0, count($faces), false);
+        $kept = [];
+
+        foreach (self::keepIndices($faces, $keep) as $index) {
+            $flags[$index] = true;
+            $kept[] = $faces[$index];
+        }
+
+        return [
+            'results' => $faces,
+            'keptFlags' => $flags,
+            'kept' => $kept,
+            'soleDie' => count($kept) === 1 ? $kept[0] : null,
+        ];
     }
 
     /**
@@ -233,80 +287,74 @@ final class Roll {
     }
 
     /**
-     * @param  list<RecordedValue>  $results
-     * @param  array{mode: 'kh'|'kl', n: int}|null  $keep
-     * @return list<RecordedValue>
+     * Indices of the kept faces, in upstream's kept order (highest value first).
+     *
+     * @param  list<int>  $faces
+     * @param  array{mode: 'kh'|'kl', n: int}  $keep
+     * @return list<int>
      */
-    private static function keptDice(array $results, ?array $keep): array {
-        if ($keep === null) {
-            return $results;
-        }
-
-        $indexed = [];
-
-        foreach ($results as $index => $result) {
-            $indexed[] = ['result' => $result, 'index' => $index];
-        }
+    private static function keepIndices(array $faces, array $keep): array {
+        $order = array_keys($faces);
 
         usort(
-            $indexed,
-            static function (array $a, array $b) use ($keep): int {
-                $cmp = $b['result']->value <=> $a['result']->value;
+            $order,
+            static function (int $a, int $b) use ($faces, $keep): int {
+                $cmp = $faces[$b] <=> $faces[$a];
 
                 if ($cmp !== 0) {
                     return $cmp;
                 }
 
-                return $keep['mode'] === 'kh'
-                    ? $a['index'] <=> $b['index']
-                    : $b['index'] <=> $a['index'];
+                return $keep['mode'] === 'kh' ? $a <=> $b : $b <=> $a;
             },
         );
 
-        $n = min($keep['n'], count($results));
-        $selected = $keep['mode'] === 'kh'
-            ? array_slice($indexed, 0, $n)
-            : array_slice($indexed, count($results) - $n);
+        $n = min($keep['n'], count($faces));
 
-        return array_map(static fn (array $row): RecordedValue => $row['result'], $selected);
+        return $keep['mode'] === 'kh'
+            ? array_slice($order, 0, $n)
+            : array_slice($order, count($faces) - $n);
     }
 
     /**
-     * @param  list<RecordedValue>  $rolled
+     * @param  list<int>  $faces
      * @param  array{mode: 'min'|'max', value: int, scope: 'die'|'total'}  $bound
-     * @return array{results: list<RecordedValue>, kept: list<RecordedValue>}
+     * @return array{results: list<int>, keptFlags: list<bool>, kept: list<int>, soleDie: int|null}
      */
-    private static function applyBound(array $rolled, array $bound): array {
+    private static function applyBound(array $faces, array $bound): array {
         if ($bound['scope'] === 'total') {
-            $sum = 0;
-
-            foreach ($rolled as $result) {
-                $sum += $result->value;
-            }
-
-            $boundResult = new RecordedValue($bound['value'], 'bound');
+            $sum = array_sum($faces);
             $diceWin = $bound['mode'] === 'min' ? $sum >= $bound['value'] : $sum <= $bound['value'];
 
             return [
-                'results' => [...$rolled, $boundResult],
-                'kept' => $diceWin ? [...$rolled] : [$boundResult],
+                'results' => [...$faces, $bound['value']],
+                'keptFlags' => [...array_fill(0, count($faces), $diceWin), ! $diceWin],
+                'kept' => $diceWin ? $faces : [$bound['value']],
+                'soleDie' => $diceWin && count($faces) === 1 ? $faces[0] : null,
             ];
         }
 
         $results = [];
+        $flags = [];
         $kept = [];
+        $soleDie = null;
 
-        foreach ($rolled as $dieResult) {
-            $boundResult = new RecordedValue($bound['value'], 'bound');
-            $results[] = $dieResult;
-            $results[] = $boundResult;
-            $dieWins = $bound['mode'] === 'min'
-                ? $dieResult->value >= $bound['value']
-                : $dieResult->value <= $bound['value'];
-            $kept[] = $dieWins ? $dieResult : $boundResult;
+        foreach ($faces as $face) {
+            $dieWins = $bound['mode'] === 'min' ? $face >= $bound['value'] : $face <= $bound['value'];
+            $results[] = $face;
+            $results[] = $bound['value'];
+            $flags[] = $dieWins;
+            $flags[] = ! $dieWins;
+            $kept[] = $dieWins ? $face : $bound['value'];
+            $soleDie = $dieWins ? $face : null;
         }
 
-        return ['results' => $results, 'kept' => $kept];
+        return [
+            'results' => $results,
+            'keptFlags' => $flags,
+            'kept' => $kept,
+            'soleDie' => count($kept) === 1 ? $soleDie : null,
+        ];
     }
 
     /**
@@ -348,41 +396,21 @@ final class Roll {
             }
         }
 
-        $rolledValues = array_map(
-            static fn (int $value): RecordedValue => new RecordedValue($value, 'die'),
-            $rolled,
-        );
-
-        $bounded = isset($term['bound']) ? self::applyBound($rolledValues, $term['bound']) : null;
-        $results = $bounded['results'] ?? $rolledValues;
-        $kept = $bounded['kept'] ?? self::keptDice($rolledValues, $term['keep'] ?? null);
-
-        $keptIds = [];
-
-        foreach ($kept as $item) {
-            $keptIds[spl_object_id($item)] = true;
-        }
-
-        $keptValues = array_map(static fn (RecordedValue $r): int => $r->value, $kept);
-        $sum = array_sum($keptValues);
+        $selection = self::selectKept($term, $rolled);
         $multiplier = (int) ($term['multiplier'] ?? 1);
-        $sole = count($kept) === 1 && $kept[0]->origin === 'die' ? $kept[0]->value : null;
         $sign = (int) $term['sign'];
 
         return [
             'sides' => (int) $term['sides'],
             'sign' => $sign,
-            'results' => array_map(static fn (RecordedValue $r): int => $r->value, $results),
-            'keptFlags' => array_map(
-                static fn (RecordedValue $r): bool => isset($keptIds[spl_object_id($r)]),
-                $results,
-            ),
-            'kept' => $keptValues,
+            'results' => $selection['results'],
+            'keptFlags' => $selection['keptFlags'],
+            'kept' => $selection['kept'],
             'advantageState' => $term['advantage'] ?? 'normal',
             'multiplier' => $multiplier,
-            'total' => $sign * $sum * $multiplier,
-            'naturalHigh' => $sole === (int) $term['sides'],
-            'naturalLow' => $sole === 1,
+            'total' => $sign * array_sum($selection['kept']) * $multiplier,
+            'naturalHigh' => $selection['soleDie'] === (int) $term['sides'],
+            'naturalLow' => $selection['soleDie'] === 1,
         ];
     }
 

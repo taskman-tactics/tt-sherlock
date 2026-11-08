@@ -24,13 +24,7 @@ class SimulateCommand extends SlashCommand {
 
     protected $name = 'simulate';
 
-    protected $description = 'Simulate attacks on this territory and see expected results.';
-
-    public function getDescription(): string {
-        $samples = (int) config('taskman-tactics.attack_statistics_samples');
-
-        return "Simulate {$samples} attacks on this territory and see expected results.";
-    }
+    protected $description = 'Simulate attacks on this territory and see exact expected results.';
 
     public function handle(Interaction $interaction): void {
         $territory = $this->territoryForChannel($interaction->channel_id);

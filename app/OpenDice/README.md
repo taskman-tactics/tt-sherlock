@@ -10,12 +10,22 @@ that API.
 
 | Entry | Role |
 | --- | --- |
-| `DiceRoller` | Injectable façade: `roll`, `parseFormula`, `rollDie`, `rollBatch` |
+| `DiceRoller` | Injectable façade: `roll`, `parseFormula`, `totalDistribution`, `rollDie`, `rollBatch` |
 | `Formula` | Grammar / `parse` / `assertRollable` |
-| `Roll` | Evaluation / `keptFlags` / `soleDieGroup` |
+| `Roll` | Evaluation / `resolve` / `selectKept` / `keptFlags` / `soleDieGroup` |
 | `Rng` | Single-die entropy |
 | `RollResult` | Result fields aligned with upstream / former Rollful JSON |
-| `RollMinimum` | Contest helper (structural fail-chip minimum; **not** upstream) |
+| `Distribution` | Exact, cached Roll Distribution over every Permutation; `combine` for sums of rolls (**not** upstream) |
+| `RollDistribution` / `RollOutcome` | Distribution result: totals, Permutation counts, probabilities, `minRoll` (**not** upstream) |
+| `RollMinimum` | Contest helper: `of` returns the distribution's `minRoll` (**not** upstream) |
+
+## Roll Distribution
+
+`Distribution` parses a formula once (context folded in via `Roll::resolve`), enumerates every
+face tuple of each dice group through the same keep/bound logic as `Roll` (`selectKept`), and
+combines groups by multiplying Permutation counts. Results are cached in the default cache
+store under a hash of the resolved terms. Exploding dice and formulas over the
+`config/open-dice.php` limits throw `OpenDiceException`.
 
 ## RNG divergence
 

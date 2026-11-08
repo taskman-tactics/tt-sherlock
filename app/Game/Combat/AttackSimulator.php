@@ -6,6 +6,7 @@ use App\Enums\TaskStrategy;
 use App\Models\Modifier;
 use App\Models\Task;
 use App\OpenDice\DiceRoller;
+use App\OpenDice\Distribution;
 use App\OpenDice\RollMinimum;
 use App\OpenDice\RollResult;
 use Illuminate\Support\Collection;
@@ -20,25 +21,8 @@ class AttackSimulator {
      * @param  Collection<int, Modifier>|iterable<int, Modifier>  $modifiers
      */
     public function simulate(Task $task, iterable $modifiers = []): AttackSimulation {
-        $formula = $task->attack_roll;
-
-        if (! is_string($formula) || $formula === '') {
-            throw new InvalidArgumentException("Task #{$task->id} is missing an attack_roll formula.");
-        }
-
-        $modifierRolls = [];
-
-        foreach ($modifiers as $modifier) {
-            if (! $modifier instanceof Modifier) {
-                continue;
-            }
-
-            if ($modifier->additional_roll === null || $modifier->additional_roll === '') {
-                continue;
-            }
-
-            $modifierRolls[] = $modifier;
-        }
+        $formula = $this->attackFormula($task);
+        $modifierRolls = $this->modifierRolls($modifiers);
 
         $requests = [
             ['formula' => $formula],
@@ -80,48 +64,61 @@ class AttackSimulator {
     }
 
     /**
+     * Exact Attack Statistics over every Permutation of the attack roll and Modifier rolls.
+     *
      * @param  Collection<int, Modifier>|iterable<int, Modifier>  $modifiers
      */
-    public function forecast(
-        Task $task,
-        iterable $modifiers,
-        int $currentDefence,
-        ?int $samples = null,
-    ): AttackStatistics {
-        $samples ??= (int) config('taskman-tactics.attack_statistics_samples');
+    public function forecast(Task $task, iterable $modifiers, int $currentDefence): AttackStatistics {
+        $formula = $this->attackFormula($task);
+        $modifierRolls = $this->modifierRolls($modifiers);
 
-        if ($samples < 1) {
-            throw new InvalidArgumentException('Attack Statistics sample size must be at least 1.');
+        $main = $this->dice->totalDistribution($formula);
+        $modifierSum = Distribution::combine(...array_map(
+            fn (Modifier $modifier) => $this->dice->totalDistribution((string) $modifier->additional_roll),
+            $modifierRolls,
+        ));
+        $permutations = Distribution::permutationProduct(
+            $main->totalPermutations,
+            $modifierSum->totalPermutations,
+        );
+
+        $minimumTotal = RollMinimum::of($formula);
+
+        foreach ($modifierRolls as $modifier) {
+            if ($modifier->impacts_minimum) {
+                $minimumTotal += RollMinimum::of((string) $modifier->additional_roll);
+            }
         }
 
-        $modifierList = $modifiers instanceof Collection
-            ? $modifiers
-            : collect($modifiers);
-
-        $rollSum = 0;
+        $rollSum = 0.0;
         $captures = 0;
-        $failureCount = 0;
-        $chipSum = 0;
+        $failures = 0;
+        $chipSum = 0.0;
 
-        for ($i = 0; $i < $samples; $i++) {
-            $attack = $this->simulate($task, $modifierList);
-            $rollSum += $attack->actualTotal;
+        foreach ($main->outcomes as $mainOutcome) {
+            $chip = $this->chip($mainOutcome->total, $minimumTotal, $task->strategy);
 
-            if ($this->shouldCapture($attack, $currentDefence, $task->strategy)) {
-                $captures++;
+            foreach ($modifierSum->outcomes as $modifierOutcome) {
+                $weight = $mainOutcome->permutationCount * $modifierOutcome->permutationCount;
+                $total = $mainOutcome->total + $modifierOutcome->total;
+                $rollSum += (float) $total * $weight;
 
-                continue;
+                if ($this->captures($total, $chip, $currentDefence)) {
+                    $captures += $weight;
+
+                    continue;
+                }
+
+                $failures += $weight;
+                $chipSum += (float) $chip * $weight;
             }
-
-            $failureCount++;
-            $chipSum += $this->failChip($attack, $task->strategy);
         }
 
         return new AttackStatistics(
-            averageRoll: $rollSum / $samples,
-            captureChance: $captures / $samples,
-            averageChipOnFailure: $failureCount > 0 ? $chipSum / $failureCount : null,
-            samples: $samples,
+            averageRoll: $rollSum / $permutations,
+            captureChance: $captures / $permutations,
+            averageChipOnFailure: $failures > 0 ? $chipSum / $failures : null,
+            permutations: $permutations,
             currentDefence: $currentDefence,
         );
     }
@@ -131,25 +128,61 @@ class AttackSimulator {
         int $currentDefence,
         ?TaskStrategy $strategy,
     ): bool {
-        if ($attack->actualTotal >= $currentDefence) {
-            return true;
-        }
-
-        return $this->failChip($attack, $strategy) >= $currentDefence;
+        return $this->captures($attack->actualTotal, $this->failChip($attack, $strategy), $currentDefence);
     }
 
     public function failChip(AttackSimulation $attack, ?TaskStrategy $strategy): int {
+        return $this->chip($attack->main->actual, $attack->minimumTotal, $strategy);
+    }
+
+    private function captures(int $total, int $chip, int $currentDefence): bool {
+        return $total >= $currentDefence || $chip >= $currentDefence;
+    }
+
+    private function chip(int $mainTotal, int $minimumTotal, ?TaskStrategy $strategy): int {
         return match ($strategy) {
-            TaskStrategy::MachineGun => max(0, $attack->main->actual),
-            default => max(1, $attack->minimumTotal),
+            TaskStrategy::MachineGun => max(0, $mainTotal),
+            default => max(1, $minimumTotal),
         };
+    }
+
+    private function attackFormula(Task $task): string {
+        $formula = $task->attack_roll;
+
+        if (! is_string($formula) || $formula === '') {
+            throw new InvalidArgumentException("Task #{$task->id} is missing an attack_roll formula.");
+        }
+
+        return $formula;
+    }
+
+    /**
+     * @param  Collection<int, Modifier>|iterable<int, Modifier>  $modifiers
+     * @return list<Modifier>
+     */
+    private function modifierRolls(iterable $modifiers): array {
+        $modifierRolls = [];
+
+        foreach ($modifiers as $modifier) {
+            if (! $modifier instanceof Modifier) {
+                continue;
+            }
+
+            if ($modifier->additional_roll === null || $modifier->additional_roll === '') {
+                continue;
+            }
+
+            $modifierRolls[] = $modifier;
+        }
+
+        return $modifierRolls;
     }
 
     private function toSimulatedRoll(RollResult $result): SimulatedRoll {
         return new SimulatedRoll(
             formula: $result->formula,
             actual: $result->total,
-            minimum: RollMinimum::fromResult($result),
+            minimum: RollMinimum::of($result->formula),
             raw: $result,
         );
     }

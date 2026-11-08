@@ -9,7 +9,7 @@ namespace App\OpenDice;
 use Closure;
 
 /**
- * Injectable façade over the OpenDice port (roll / parse / rollDie / rollBatch).
+ * Injectable façade over the OpenDice port (roll / parse / totalDistribution / rollDie / rollBatch).
  *
  * @phpstan-type FaceGenerator callable(int): int
  */
@@ -45,6 +45,19 @@ class DiceRoller {
      */
     public function parseFormula(string $input, array $opts = []): ParsedFormula {
         return Formula::parse($input, $opts);
+    }
+
+    /**
+     * Every reachable total with its Permutation count (not upstream; see {@see Distribution}).
+     *
+     * @param  array{advantage?: string, bonuses?: list<int|string>, tags?: iterable<mixed>}  $context
+     */
+    public function totalDistribution(string $formula, array $context = []): RollDistribution {
+        if ($formula === '') {
+            throw new OpenDiceException('OpenDice distribution requires a non-empty formula.');
+        }
+
+        return Distribution::of($formula, $context);
     }
 
     public function rollDie(int $sides): int {
